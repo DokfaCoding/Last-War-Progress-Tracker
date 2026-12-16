@@ -569,6 +569,41 @@ function armamentTierReach(tier,from,stock,limit=401){
  while(end<limit){const step=armamentTierSteps[tier][end];if(Object.keys(left).some(k=>left[k]<step[k]))break;for(const k of Object.keys(left))left[k]-=step[k];end++}
  return {end,spent:armamentTierRange(tier,from,end),remaining:left,next:end<401?armamentTierSteps[tier][end]:null};
 }
+// Power model calibrated on Dokfa's T11 calculator captures, 2026-12-16.
+// Base includes maxed SF flat bonuses. Values are effective, not independently established natural stats.
+// Integer units of 1/16000 preserve the fitted decimal values and avoid floating-point tie errors.
+const armamentPowerBase=Object.freeze([[56224100,447400,89700],[60315300,513000,96100]].map(Object.freeze));
+const armamentPowerRates=Object.freeze([
+ [[1,.01,0],[0,.02,.01],[3,0,0],[0,.03,0]],
+ [[1,.01,0],[0,.02,.01],[3,0,0],[0,.03,0]],
+ [[2,0,0],[0,.02,.01],[2,0,0],[0,.04,0]],
+ [[2,0,0],[0,.02,.01],[2,0,0],[0,.04,0]],
+ [[2,0,0],[0,.01,.01],[1,0,0],[0,.02,0]]
+].map(t=>Object.freeze(t.map(v=>Object.freeze(v.map(x=>Math.round(x*16000)))))));
+const armamentPowerConstants=Object.freeze([0,6,12,18,20]);
+// Index is the existing cost engine's 0..401 position, not a count of verified stat steps.
+// 400 = all sections complete but breakthrough pending; 401 = breakthrough completed.
+// Odd percentages in tiers 2–4 were not sampled. No interpolation is claimed.
+function armamentTroopPower(tier,index,march,tech=[60,60,60]){
+ if(!Number.isInteger(tier)||tier<0||tier>4||!Number.isInteger(index)||index<0||index>401||!Number.isSafeInteger(march)||march<1||march>1000000||!Array.isArray(tech)||tech.length!==3||!tech.every(v=>Number.isFinite(v)&&v>=0&&v<=60&&Math.abs(v*100-Math.round(v*100))<1e-8))return null;
+ if(tier>=2&&index<400&&index%2!==0)return null;
+ const unlocked=Math.min(4,tier+(index===401?1:0)),stats=armamentPowerBase[unlocked===0?0:1].slice(),flat=[0,0,0];let bonus=0;
+ for(let t=0;t<=tier;t++)for(let p=0;p<4;p++){
+  const progress=t<tier?100:Math.max(0,Math.min(100,index-p*100)),steps=progress/(t>=2?2:1);
+  armamentPowerRates[t][p].forEach((v,k)=>flat[k]+=v*steps);
+  if(t>0&&progress===100)bonus++;
+ }
+ const scaled=stats.map((v,k)=>(v+flat[k])*(10000+Math.round(tech[k]*100)+bonus*100));
+ // P = (HP + 25*ATK + 70*DEF)/2 + C. Exact half-up rounding, once at end.
+ const denominator=320000000n,weighted=BigInt(scaled[0])+25n*BigInt(scaled[1])+70n*BigInt(scaled[2])+BigInt(armamentPowerConstants[unlocked])*denominator;
+ const power=Number((weighted*BigInt(march)+denominator/2n)/denominator);
+ return {troop:unlocked===0?10:11,tier:unlocked,march,bonus,constant:armamentPowerConstants[unlocked],stats:scaled.map(v=>v/160000000),flat:flat.map(v=>v/16000),perUnit:Number(weighted)/Number(denominator),power};
+}
+function cleanTroopPowerSettings(raw){
+ const march=Number.isSafeInteger(raw?.march)&&raw.march>=1&&raw.march<=1000000?raw.march:null;
+ const tech=Array.isArray(raw?.tech)&&raw.tech.length===3&&raw.tech.every(v=>Number.isFinite(v)&&v>=0&&v<=60&&Math.abs(v*100-Math.round(v*100))<1e-8)?raw.tech.slice():[60,60,60];
+ return {march,tech};
+}
 function armamentVerifiedNext(tier,piece,percent){
  return tier===1&&piece===1&&percent===50?armamentTierSteps[1][150]:null;
 }
@@ -762,5 +797,5 @@ function openChests(chests,id,key,count){
  if(!c||!Number.isSafeInteger(unit)||unit<=0||count>c.count||count*unit>chestLimit)return null;
  return {chests:chests.map(x=>x.id===id?{...x,count:x.count-count}:x),key,amount:count*unit};
 }
-root.LWInventory={version:"1.14.29",parse,ceramics,locate,cleanBounds,materials,readGlyphs,observedIncome,rareIncome,parseMonthlyEstimate,monthlyEstimateRate,validIncomeMonth,cleanMonthlyIncome,monthlyIncome,cleanSpendTiming,reviseSpending,cleanChests,chestFamilies,chestVersionDefault,chestTemplate,chestPreferredKeys,chestPotential,planChests,planShardChests,planEWChests,forecastFunding,vsBase,vsFirst,vsMax,vsRates,vsCalculator,heroXP,heroXpCost,heroXpGoal,heroXpNext,droneLevels,droneCost,droneCriticalPossible,droneCostHasCritical,droneReach,combatBoostXP,combatBoostMilestones,combatBoostCost,combatBoostStage,combatBoostReach,restrictedAreaRows,restrictedAreaYield,restrictedAreaPower,armamentBaseTotals,armamentBaseSteps,armamentBaseIndex,armamentBaseRange,armamentBaseReach,armamentTierTotals,armamentTierSteps,armamentTierRange,armamentTierReach,armamentTierRemaining,armamentBreakthrough,armamentVerifiedNext,overlordPromotionCost,overlordSkillCost,overlordBondCost,overlordTrainingCost,overlordReferenceCost,overlordSkillCaps,overlordSkillPlan,overlordBondCap,overlordTrainingPlan,vsCompletionKind,vsDailyRows,vsDailyRate,vsDailyCalculate,vsFinishQuantity,vsExactPairs,vsServerDay,vsDayAdd,vsWeekday,cleanVS,vsActionKeys,vsEligible,vsRecommendedDay,vsScore,openChests};
+root.LWInventory={version:"1.14.29",parse,ceramics,locate,cleanBounds,materials,readGlyphs,observedIncome,rareIncome,parseMonthlyEstimate,monthlyEstimateRate,validIncomeMonth,cleanMonthlyIncome,monthlyIncome,cleanSpendTiming,reviseSpending,cleanChests,chestFamilies,chestVersionDefault,chestTemplate,chestPreferredKeys,chestPotential,planChests,planShardChests,planEWChests,forecastFunding,vsBase,vsFirst,vsMax,vsRates,vsCalculator,heroXP,heroXpCost,heroXpGoal,heroXpNext,droneLevels,droneCost,droneCriticalPossible,droneCostHasCritical,droneReach,combatBoostXP,combatBoostMilestones,combatBoostCost,combatBoostStage,combatBoostReach,restrictedAreaRows,restrictedAreaYield,restrictedAreaPower,armamentBaseTotals,armamentBaseSteps,armamentBaseIndex,armamentBaseRange,armamentBaseReach,armamentTierTotals,armamentTierSteps,armamentTierRange,armamentTierReach,armamentTierRemaining,armamentBreakthrough,armamentVerifiedNext,armamentTroopPower,cleanTroopPowerSettings,overlordPromotionCost,overlordSkillCost,overlordBondCost,overlordTrainingCost,overlordReferenceCost,overlordSkillCaps,overlordSkillPlan,overlordBondCap,overlordTrainingPlan,vsCompletionKind,vsDailyRows,vsDailyRate,vsDailyCalculate,vsFinishQuantity,vsExactPairs,vsServerDay,vsDayAdd,vsWeekday,cleanVS,vsActionKeys,vsEligible,vsRecommendedDay,vsScore,openChests};
 })(globalThis);
