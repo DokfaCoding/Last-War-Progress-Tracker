@@ -640,10 +640,26 @@ function marchSquadBreakdown(heroes,settings,overlord=null){
  const total=extra!==null&&rows.every(h=>h.total!==null)?rows.reduce((a,h)=>a+h.total,extra):null;
  return {heroes:rows,overlord:extra,total,complete:total!==null};
 }
+function cleanMarchComponents(raw){
+ const bounded=(v,min,max)=>Number.isInteger(v)&&v>=min&&v<=max?v:null;
+ const types=["tank","air","missile"];
+ return {
+  centers:Object.fromEntries(types.map(k=>[k,bounded(raw?.centers?.[k],0,35)])),
+  mastery:Object.fromEntries(types.map(k=>[k,[0,1].map(i=>bounded(raw?.mastery?.[k]?.[i],0,5))])),
+  shirley:bounded(raw?.shirley,-1,5),decoration:bounded(raw?.decoration,0,5),
+  overlordRaw:bounded(raw?.overlordRaw,1,1000000),overlordBond:bounded(raw?.overlordBond,0,120)
+ };
+}
+// Supplies only the measured raw capacity for the current bond, then applies
+// both global bonuses exactly once. No estimate of the bond curve.
+function marchOverlordTotal(components,bond){
+ const c=cleanMarchComponents(components),s=marchShirleyBonus(c.shirley),d=marchDecorationBonus(c.decoration);
+ return c.overlordRaw!==null&&c.overlordBond===bond&&s!==null&&d!==null?c.overlordRaw+s+d:null;
+}
 function cleanTroopPowerSettings(raw){
  const march=Number.isSafeInteger(raw?.march)&&raw.march>=1&&raw.march<=1000000?raw.march:null;
  const tech=Array.isArray(raw?.tech)&&raw.tech.length===3&&raw.tech.every(v=>Number.isFinite(v)&&v>=0&&v<=60&&Math.abs(v*100-Math.round(v*100))<1e-8)?raw.tech.slice():[60,60,60];
- return {march,tech};
+ return {march,tech,mode:raw?.mode==="auto"?"auto":"manual",components:cleanMarchComponents(raw?.components)};
 }
 function armamentVerifiedNext(tier,piece,percent){
  return tier===1&&piece===1&&percent===50?armamentTierSteps[1][150]:null;
@@ -838,5 +854,5 @@ function openChests(chests,id,key,count){
  if(!c||!Number.isSafeInteger(unit)||unit<=0||count>c.count||count*unit>chestLimit)return null;
  return {chests:chests.map(x=>x.id===id?{...x,count:x.count-count}:x),key,amount:count*unit};
 }
-root.LWInventory={version:"1.14.29",parse,ceramics,locate,cleanBounds,materials,readGlyphs,observedIncome,rareIncome,parseMonthlyEstimate,monthlyEstimateRate,validIncomeMonth,cleanMonthlyIncome,monthlyIncome,cleanSpendTiming,reviseSpending,cleanChests,chestFamilies,chestVersionDefault,chestTemplate,chestPreferredKeys,chestPotential,planChests,planShardChests,planEWChests,forecastFunding,vsBase,vsFirst,vsMax,vsRates,vsCalculator,heroXP,heroXpCost,heroXpGoal,heroXpNext,droneLevels,droneCost,droneCriticalPossible,droneCostHasCritical,droneReach,combatBoostXP,combatBoostMilestones,combatBoostCost,combatBoostStage,combatBoostReach,restrictedAreaRows,restrictedAreaYield,restrictedAreaPower,armamentBaseTotals,armamentBaseSteps,armamentBaseIndex,armamentBaseRange,armamentBaseReach,armamentTierTotals,armamentTierSteps,armamentTierRange,armamentTierReach,armamentTierRemaining,armamentBreakthrough,armamentVerifiedNext,armamentTroopPower,marchHeroBase,marchCenterBonus,marchMasteryBonus,marchShirleyBonus,marchDecorationBonus,marchSquadBreakdown,cleanTroopPowerSettings,overlordPromotionCost,overlordSkillCost,overlordBondCost,overlordTrainingCost,overlordReferenceCost,overlordSkillCaps,overlordSkillPlan,overlordBondCap,overlordTrainingPlan,vsCompletionKind,vsDailyRows,vsDailyRate,vsDailyCalculate,vsFinishQuantity,vsExactPairs,vsServerDay,vsDayAdd,vsWeekday,cleanVS,vsActionKeys,vsEligible,vsRecommendedDay,vsScore,openChests};
+root.LWInventory={version:"1.14.29",parse,ceramics,locate,cleanBounds,materials,readGlyphs,observedIncome,rareIncome,parseMonthlyEstimate,monthlyEstimateRate,validIncomeMonth,cleanMonthlyIncome,monthlyIncome,cleanSpendTiming,reviseSpending,cleanChests,chestFamilies,chestVersionDefault,chestTemplate,chestPreferredKeys,chestPotential,planChests,planShardChests,planEWChests,forecastFunding,vsBase,vsFirst,vsMax,vsRates,vsCalculator,heroXP,heroXpCost,heroXpGoal,heroXpNext,droneLevels,droneCost,droneCriticalPossible,droneCostHasCritical,droneReach,combatBoostXP,combatBoostMilestones,combatBoostCost,combatBoostStage,combatBoostReach,restrictedAreaRows,restrictedAreaYield,restrictedAreaPower,armamentBaseTotals,armamentBaseSteps,armamentBaseIndex,armamentBaseRange,armamentBaseReach,armamentTierTotals,armamentTierSteps,armamentTierRange,armamentTierReach,armamentTierRemaining,armamentBreakthrough,armamentVerifiedNext,armamentTroopPower,marchHeroBase,marchCenterBonus,marchMasteryBonus,marchShirleyBonus,marchDecorationBonus,marchSquadBreakdown,cleanMarchComponents,marchOverlordTotal,cleanTroopPowerSettings,overlordPromotionCost,overlordSkillCost,overlordBondCost,overlordTrainingCost,overlordReferenceCost,overlordSkillCaps,overlordSkillPlan,overlordBondCap,overlordTrainingPlan,vsCompletionKind,vsDailyRows,vsDailyRate,vsDailyCalculate,vsFinishQuantity,vsExactPairs,vsServerDay,vsDayAdd,vsWeekday,cleanVS,vsActionKeys,vsEligible,vsRecommendedDay,vsScore,openChests};
 })(globalThis);
