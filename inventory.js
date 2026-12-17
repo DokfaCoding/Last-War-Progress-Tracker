@@ -474,6 +474,38 @@ const restrictedAreaRows=Object.freeze([
  [100,16692300,17715700,5.8,144,36,29,5400],
  [100,17723300,18346000,6,148,38,28,5500]
 ].map(([bosses,first,last,supply,material,coreChance,boxMaterialChance,bossMaterials],i)=>Object.freeze({level:i+1,bosses,first,last,supply:supply/100,material,coreChance:coreChance/100,boxMaterialChance:boxMaterialChance/100,bossMaterials})));
+// All 800 per-boss powers read from the displayed results of Cpt Hedgehog's
+// Restricted Area calculator, 2026-12-17. Exact delta coding (units of 100),
+// not interpolation. Row endpoints independently agree with LW Spy.
+const restrictedAreaBossEncoding=[
+ [7030500,[555],"0000000000000000000000000000000000000000000000000"],
+ [9780000,[300,290,289],"0000000000000000000000001121121121121121121121121"],
+ [11247200,[231,230,290,291],"0110110111011011011101102232322323223232232322323"],
+ [12534000,[80],"0000000000000000000000000000000000000000000000000"],
+ [13025300,[253,252,107,108],"001000100100010010001000100100010010001000100100022232232223222322322232232223222322322232232223222"],
+ [14815100,[150,151,38,37],"010100101010010100101010010101001010010101001010022232223222322322232223222322322232223222322232232"],
+ [15748900,[81,82,31,30],"000000000000000010000000000000000000000000000000023233232323232323232323233232323232323232323232332"],
+ [16303400,[51,50,25,26],"010000100010000100001000010000100001000010000100023223232232232322323223232232322323223232232322323"],
+ [16692300,[130,77,78],"000000000000000000000000000000000000000000000000012112111211211121112112111211211121121112111211211"],
+ [17723300,[76,50,51],"000000000000000000000000000000000000000000000000011111111112111111111111121111111111111211111111111"]
+];
+const restrictedAreaBossPowers=Object.freeze(restrictedAreaBossEncoding.map(([first,steps,encoded])=>{
+ const row=[first];for(const k of encoded)row.push(row[row.length-1]+steps[Number(k)]*100);
+ return Object.freeze(row);
+}));
+function restrictedAreaBossPower(zone,stage){
+ return Number.isInteger(zone)&&Number.isInteger(stage)?restrictedAreaBossPowers[zone-1]?.[stage-1]??null:null;
+}
+function restrictedAreaCleared(zone,boss){
+ if(!Number.isInteger(zone)||!Number.isInteger(boss)||!restrictedAreaRows[zone-1]||boss<0||boss>restrictedAreaRows[zone-1].bosses)return null;
+ return restrictedAreaRows.slice(0,zone-1).reduce((n,r)=>n+r.bosses,0)+boss;
+}
+function cleanRestrictedAreaSettings(raw){
+ const zone=Number.isInteger(raw?.zone)&&raw.zone>=1&&raw.zone<=10?raw.zone:6;
+ const boss=Number.isInteger(raw?.boss)&&raw.boss>=0&&raw.boss<=restrictedAreaRows[zone-1].bosses?raw.boss:null;
+ const power=Number.isSafeInteger(raw?.power)&&raw.power>=0&&raw.power<=1e12?raw.power:null;
+ return {zone,boss,power};
+}
 function restrictedAreaYield(level,hours){
  const r=restrictedAreaRows[level-1];if(!Number.isInteger(level)||!r||!Number.isFinite(hours)||hours<0||hours>24)return null;
  const rolls=Math.floor(hours*120);
@@ -482,10 +514,17 @@ function restrictedAreaYield(level,hours){
 }
 function restrictedAreaPower(power){
  if(!Number.isSafeInteger(power)||power<0)return null;
- // Only exact boundary thresholds, never interpolate individual boss power.
- const completed=restrictedAreaRows.filter(r=>power>r.last).length;
- const zone=Math.min(10,completed+1),next=completed<10?restrictedAreaRows[completed].last+1:null;
- return {completed,zone,next,missing:next===null?0:Math.max(0,next-power)};
+ // Game comparison retained from the observed boundary rule: power > boss.
+ let completed=0,cleared=0,zone=1,boss=0,nextBoss=null;
+ for(let z=0;z<restrictedAreaBossPowers.length;z++){
+  const row=restrictedAreaBossPowers[z];
+  const n=row.filter(p=>power>p).length;cleared+=n;zone=z+1;boss=n;
+  if(n===row.length){completed++;continue}
+  nextBoss={zone,stage:n+1,power:row[n],required:row[n]+1,missing:row[n]+1-power};
+  break;
+ }
+ const next=completed<10?restrictedAreaRows[completed].last+1:null;
+ return {completed,zone,next,missing:next===null?0:Math.max(0,next-power),boss,cleared,nextBoss};
 }
 const armamentBaseTotals=Object.freeze([
  {armMaterial:694000,armCore:255,oil:1200000},
@@ -854,5 +893,5 @@ function openChests(chests,id,key,count){
  if(!c||!Number.isSafeInteger(unit)||unit<=0||count>c.count||count*unit>chestLimit)return null;
  return {chests:chests.map(x=>x.id===id?{...x,count:x.count-count}:x),key,amount:count*unit};
 }
-root.LWInventory={version:"1.14.29",parse,ceramics,locate,cleanBounds,materials,readGlyphs,observedIncome,rareIncome,parseMonthlyEstimate,monthlyEstimateRate,validIncomeMonth,cleanMonthlyIncome,monthlyIncome,cleanSpendTiming,reviseSpending,cleanChests,chestFamilies,chestVersionDefault,chestTemplate,chestPreferredKeys,chestPotential,planChests,planShardChests,planEWChests,forecastFunding,vsBase,vsFirst,vsMax,vsRates,vsCalculator,heroXP,heroXpCost,heroXpGoal,heroXpNext,droneLevels,droneCost,droneCriticalPossible,droneCostHasCritical,droneReach,combatBoostXP,combatBoostMilestones,combatBoostCost,combatBoostStage,combatBoostReach,restrictedAreaRows,restrictedAreaYield,restrictedAreaPower,armamentBaseTotals,armamentBaseSteps,armamentBaseIndex,armamentBaseRange,armamentBaseReach,armamentTierTotals,armamentTierSteps,armamentTierRange,armamentTierReach,armamentTierRemaining,armamentBreakthrough,armamentVerifiedNext,armamentTroopPower,marchHeroBase,marchCenterBonus,marchMasteryBonus,marchShirleyBonus,marchDecorationBonus,marchSquadBreakdown,cleanMarchComponents,marchOverlordTotal,cleanTroopPowerSettings,overlordPromotionCost,overlordSkillCost,overlordBondCost,overlordTrainingCost,overlordReferenceCost,overlordSkillCaps,overlordSkillPlan,overlordBondCap,overlordTrainingPlan,vsCompletionKind,vsDailyRows,vsDailyRate,vsDailyCalculate,vsFinishQuantity,vsExactPairs,vsServerDay,vsDayAdd,vsWeekday,cleanVS,vsActionKeys,vsEligible,vsRecommendedDay,vsScore,openChests};
+root.LWInventory={version:"1.14.29",parse,ceramics,locate,cleanBounds,materials,readGlyphs,observedIncome,rareIncome,parseMonthlyEstimate,monthlyEstimateRate,validIncomeMonth,cleanMonthlyIncome,monthlyIncome,cleanSpendTiming,reviseSpending,cleanChests,chestFamilies,chestVersionDefault,chestTemplate,chestPreferredKeys,chestPotential,planChests,planShardChests,planEWChests,forecastFunding,vsBase,vsFirst,vsMax,vsRates,vsCalculator,heroXP,heroXpCost,heroXpGoal,heroXpNext,droneLevels,droneCost,droneCriticalPossible,droneCostHasCritical,droneReach,combatBoostXP,combatBoostMilestones,combatBoostCost,combatBoostStage,combatBoostReach,restrictedAreaRows,restrictedAreaBossPowers,restrictedAreaBossPower,restrictedAreaCleared,cleanRestrictedAreaSettings,restrictedAreaYield,restrictedAreaPower,armamentBaseTotals,armamentBaseSteps,armamentBaseIndex,armamentBaseRange,armamentBaseReach,armamentTierTotals,armamentTierSteps,armamentTierRange,armamentTierReach,armamentTierRemaining,armamentBreakthrough,armamentVerifiedNext,armamentTroopPower,marchHeroBase,marchCenterBonus,marchMasteryBonus,marchShirleyBonus,marchDecorationBonus,marchSquadBreakdown,cleanMarchComponents,marchOverlordTotal,cleanTroopPowerSettings,overlordPromotionCost,overlordSkillCost,overlordBondCost,overlordTrainingCost,overlordReferenceCost,overlordSkillCaps,overlordSkillPlan,overlordBondCap,overlordTrainingPlan,vsCompletionKind,vsDailyRows,vsDailyRate,vsDailyCalculate,vsFinishQuantity,vsExactPairs,vsServerDay,vsDayAdd,vsWeekday,cleanVS,vsActionKeys,vsEligible,vsRecommendedDay,vsScore,openChests};
 })(globalThis);
