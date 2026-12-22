@@ -1,10 +1,11 @@
 /* Mobile-first Drone UI for the tracker. Runs alongside the existing calculators. */
 let droneSection="level",droneComponentDraft=null,droneOcrBusy=false,droneOcrMessage="",droneChipFaction=null,droneChipRarity="legendary",droneChipPosition="top";
+const droneComponentOrder=["radar","thermal_imaging","turbo_engine","fuel_cell","external_armor","airborne_missile"];
 const droneLabels={radar:"Radar",turbo_engine:"Moteur turbo",external_armor:"Armure externe",thermal_imaging:"Imagerie thermique",fuel_cell:"Cellule combustible",airborne_missile:"Missile aéroporté"},
  droneFactions={tank:"Tank",aircraft:"Aviation",missile:"Missile"},
  dronePositionNames={top:"Attaque",center:"Mouvement initial",left:"Interférence",right:"Défense"};
 const droneT=x=>esc(tr(x));
-Object.assign(translations.en,{"Boost de combat":"Combat Boost",
+Object.assign(translations.en,{"Composants entièrement reconnus":"Fully recognized components","Sélectionner les relevés complets":"Select complete readings","Boost de combat":"Combat Boost",
  "Niveau du drone":"Drone level","Composants de drone":"Drone components","Puces de compétence":"Skill chips","Matériel de Puce Basique":"Basic Chip Material",
  "Radar":"Radar","Moteur turbo":"Turbo engine","Armure externe":"External armor","Imagerie thermique":"Thermal imaging","Cellule combustible":"Fuel cell","Missile aéroporté":"Airborne missile",
  "Attaque":"Attack","Mouvement initial":"Initial move","Interférence":"Interference","Défense":"Defense","Haut":"Top","Milieu":"Center","Gauche":"Left","Droite":"Right",
@@ -84,16 +85,16 @@ function droneDraftStart(d){
 }
 function droneComponentEditor(){
  const d=droneComponentDraft;if(!d)return "";
- const fields=LWDrone.ids.map(id=>{const r=d.rows[id]||{use:false,level:null,percent:null,points:null},n=LWDrone.need(r.level),research=r.level>=8&&r.level<12;
- return '<div class="drone-edit-item" data-drone-edit="'+id+'"><label><input type="checkbox" data-drone-read-use="'+id+'" '+(r.use?"checked":"")+'> '+droneT(droneLabels[id])+'</label>'+
+ const fields=droneComponentOrder.map(id=>{const r=d.rows[id]||{use:false,level:null,percent:null,points:null},n=LWDrone.need(r.level),research=r.level>=8&&r.level<12;
+ return '<div class="drone-edit-item" data-drone-edit="'+id+'"><label><input type="checkbox" data-drone-read-use="'+id+'" '+(r.use?"checked":"")+'> '+droneComponentIcon(id,r.level??1)+' '+droneT(droneLabels[id])+'</label>'+
  droneInput("drone-edit-"+id+"-level","Niveau actuel",r.level,1,12,'data-drone-read="'+id+':level"')+
  droneInput("drone-edit-"+id+"-pct","Progression (%)",r.percent,0,99,'data-drone-read="'+id+':percent" '+(!research?"disabled":""))+
  droneInput("drone-edit-"+id+"-points","Points de recherche exacts (facultatif)",r.points,0,n==null?0:n-1,'data-drone-read="'+id+':points" '+(!research?"disabled":""))+
  (research?'<small> / '+fmt(n)+'</small>':"")+'</div>'}).join("");
- return '<section class="panel"><h3>'+droneT("Relevé de composants")+'</h3><label>'+droneT("Date du relevé")+'<input type="date" id="droneReadingDate" min="2000-01-01" max="'+localDayKey(new Date())+'" value="'+esc(d.date)+'"></label><p class="drone-note">'+droneT(d.ocr?"Vérifie les niveaux et pourcentages avant de valider.":"Coche uniquement les composants que tu as vérifiés. Les autres restent inchangés.")+'</p><button type="button" id="droneSelectAll">'+droneT("Sélectionner tous les composants")+'</button><div class="drone-edit-grid">'+fields+'</div><p class="drone-note">'+droneT("Les points exacts sont facultatifs. Les pourcentages affichés donnent une estimation, non un coût exact.")+'</p><div class="row"><button id="droneReadingSave" class="primary">'+droneT("Enregistrer le relevé")+'</button><button id="droneReadingCancel">'+droneT("Annuler")+'</button></div></section>'
+ return '<section class="panel"><h3>'+droneT("Relevé de composants")+'</h3>'+(d.ocr?'<p class="drone-note">'+Object.values(d.rows).filter(droneComponentComplete).length+'/6 · '+droneT("Composants entièrement reconnus")+'</p>':"")+'<label>'+droneT("Date du relevé")+'<input type="date" id="droneReadingDate" min="2000-01-01" max="'+localDayKey(new Date())+'" value="'+esc(d.date)+'"></label><p class="drone-note">'+droneT(d.ocr?"Vérifie les niveaux et pourcentages avant de valider.":"Coche uniquement les composants que tu as vérifiés. Les autres restent inchangés.")+'</p><button type="button" id="droneSelectAll">'+droneT("Sélectionner les relevés complets")+'</button><div class="drone-edit-grid">'+fields+'</div><p class="drone-note">'+droneT("Les points exacts sont facultatifs. Les pourcentages affichés donnent une estimation, non un coût exact.")+'</p><div class="row"><button id="droneReadingSave" class="primary">'+droneT("Enregistrer le relevé")+'</button><button id="droneReadingCancel">'+droneT("Annuler")+'</button></div></section>'
 }
 function droneComponentsPanel(){
- const d=droneModel();return '<section class="panel"><div class="row between"><h3>'+droneT("Composants de drone")+'</h3><button id="droneReadingStart" '+(droneOcrBusy?"disabled":"")+'>'+droneT("Ajouter un relevé")+'</button></div><label>'+droneT("Importer une capture des composants (bêta)")+'<input id="droneComponentOCR" type="file" accept="image/*" '+(droneOcrBusy?"disabled":"")+'></label><small>'+droneT("Capture attendue : onglet Composants du Drone, avec les six icônes visibles.")+'</small><p id="droneOcrStatus" role="status">'+esc(droneOcrMessage?tr(droneOcrMessage):"")+'</p><div class="drone-component-grid">'+LWDrone.ids.map(id=>droneComponentCard(id,d)).join("")+'</div><p class="drone-note">'+droneT("Le total restant n’inclut pas les composants non fusionnés en réserve.")+' '+droneT("Les points exacts sont facultatifs. Les pourcentages affichés donnent une estimation, non un coût exact.")+'</p><p class="drone-note">'+droneT("Le délai apparaît après au moins deux relevés exploitables espacés de 14 jours ; il dépend du rythme réellement observé, sans garantie.")+'</p><p class="ok">'+droneT("Réserve les coffres de choix au missile aéroporté jusqu’à son maximum.")+'</p></section>'+droneComponentEditor()
+ const d=droneModel();return '<section class="panel"><div class="row between"><h3>'+droneT("Composants de drone")+'</h3><button id="droneReadingStart" '+(droneOcrBusy?"disabled":"")+'>'+droneT("Ajouter un relevé")+'</button></div><label>'+droneT("Importer une capture des composants (bêta)")+'<input id="droneComponentOCR" type="file" accept="image/*" '+(droneOcrBusy?"disabled":"")+'></label><small>'+droneT("Capture attendue : onglet Composants du Drone, avec les six icônes visibles.")+'</small><p id="droneOcrStatus" role="status">'+esc(droneOcrMessage?tr(droneOcrMessage):"")+'</p><div class="drone-component-grid">'+droneComponentOrder.map(id=>droneComponentCard(id,d)).join("")+'</div><p class="drone-note">'+droneT("Le total restant n’inclut pas les composants non fusionnés en réserve.")+' '+droneT("Les points exacts sont facultatifs. Les pourcentages affichés donnent une estimation, non un coût exact.")+'</p><p class="drone-note">'+droneT("Le délai apparaît après au moins deux relevés exploitables espacés de 14 jours ; il dépend du rythme réellement observé, sans garantie.")+'</p><p class="ok">'+droneT("Réserve les coffres de choix au missile aéroporté jusqu’à son maximum.")+'</p></section>'+droneComponentEditor()
 }
 function droneAutoFaction(i){
  const q=state.squads[i-1];if(!q)return null;
@@ -106,6 +107,62 @@ function droneAutoFaction(i){
 function droneFactionOrder(d){return [1,2,3].map(i=>d.overrides[i]||droneAutoFaction(i))}
 function droneChipRecommendation(){const d=droneModel(),r=LWDrone.nextChip(d,droneFactionOrder(d));return {...r,kind:"droneChip"}}
 function droneChipLevelName(v){return v===null?droneT("Niveau non renseigné"):v===-1?droneT("Puce non acquise"):v===0?droneT("Acquise, sans étoile (niv. 0)"):(language==="fr"?"Niv. ":"Lv. ")+v}
+let droneChipDraft=null,droneChipOcrBusy=false,droneChipOcrMessage="";
+Object.assign(translations.en,{
+ "Importer les puces (OCR, bêta)":"Import chips (OCR, beta)",
+ "Capture de Puce de Compétence avec les étoiles visibles. Plusieurs captures peuvent être sélectionnées ensemble.":"Screenshot of Skill Chips with stars visible. Multiple screenshots can be selected together.",
+ "Saisie groupée des puces":"Bulk chip entry",
+ "Vérifier les puces avant de valider":"Review chips before confirming",
+ "Niveaux reconnus":"Recognized levels",
+ "Aucun niveau reconnu. Vérifie la capture ou complète la saisie groupée.":"No levels recognized. Check the screenshot or complete the bulk entry.",
+ "Les puces non sélectionnées et les exemplaires en réserve restent inchangés.":"Unselected chips and spare copies stay unchanged.",
+ "Valeurs contradictoires : choisis le bon niveau.":"Conflicting readings: choose the correct level.",
+ "Enregistrer les puces sélectionnées":"Save selected chips",
+ "Puces enregistrées":"Chips saved",
+ "Au moins une puce valide doit être sélectionnée.":"Select at least one valid chip.",
+ "Capture non lue":"Unread screenshot",
+ "Niveau déjà enregistré":"Saved level",
+ "Puce non reconnue":"Chip not recognized",
+ "Inclure les puces SSR":"Include SSR chips"
+});
+function droneChipDraftStart(observations=[],manual=false){
+ const rows={};for(const m of LWDroneData.chips)rows[m.id]={level:null,use:false,seen:false,conflict:false};
+ for(const q of observations){
+  const r=rows[q.id];if(!r||!int(q.level,-1,10))continue;
+  if(r.seen&&r.level!==q.level){r.level=null;r.conflict=true;r.use=false}
+  else if(!r.conflict){r.level=q.level;r.use=true}
+  r.seen=true
+ }
+ return {rows,manual}
+}
+function droneChipApply(d,rows){
+ const selected=Object.entries(rows).filter(([id,r])=>r.use);
+ if(!selected.length||selected.some(([id,r])=>!LWDroneData.chips.some(m=>m.id===id)||!int(r.level,-1,10)))return null;
+ for(const [id,r] of selected)d.chips[id]={...LWDrone.cleanChip(d.chips[id]),level:r.level};
+ if(d.availability===null||selected.some(([id,r])=>r.level>=0))d.availability="available";
+ return d
+}
+function droneChipImportEditor(){
+ const draft=droneChipDraft;if(!draft)return "";
+ const d=droneModel(),levels=[["",droneT("Sélectionner un niveau")],["-1",droneT("Puce non acquise")],["0",droneT("Acquise, sans étoile (niv. 0)")],...Array.from({length:10},(_,i)=>[String(i+1),(language==="fr"?"Niv. ":"Lv. ")+(i+1)])];
+ const recognized=Object.values(draft.rows).filter(r=>r.seen&&!r.conflict).length;
+ function faction(f,r){
+  return '<h4>'+droneT(droneFactions[f])+'</h4><div class="drone-edit-grid">'+LWDrone.positions.map(p=>{
+   const id=LWDrone.chipId(f,r,p),q=draft.rows[id],old=LWDrone.cleanChip(d.chips[id]);
+   return '<div class="drone-edit-item"><label><input type="checkbox" data-drone-chip-import-use="'+id+'" '+(q.use?"checked":"")+'> '+droneChipIcon(f,r,p)+' '+droneT(dronePositionNames[p])+'</label><small>'+droneT("Niveau déjà enregistré")+' : '+droneChipLevelName(old.level)+'</small><label>'+droneT("Niveau actuel")+'<select data-drone-chip-import-level="'+id+'">'+droneOpt(levels,q.level)+'</select></label>'+(q.conflict?'<small class="warn">'+droneT("Valeurs contradictoires : choisis le bon niveau.")+'</small>':(!q.seen&&!draft.manual?'<small class="drone-note">'+droneT("Puce non reconnue")+'</small>':""))+'</div>'
+  }).join("")+'</div>'
+ }
+ const ssrSeen=Object.entries(draft.rows).some(([id,q])=>id.includes("_epic_")&&(q.seen||q.use));
+ return '<div class="drone-chip-edit"><h4>'+droneT("Vérifier les puces avant de valider")+'</h4>'+(!draft.manual?'<p>'+droneT("Niveaux reconnus")+' : '+recognized+'</p>':"")+'<p class="drone-note">'+droneT("Les puces non sélectionnées et les exemplaires en réserve restent inchangés.")+'</p>'+LWDrone.factions.map(f=>faction(f,"legendary")).join("")+'<details '+(ssrSeen?"open":"")+'><summary>'+droneT("Inclure les puces SSR")+'</summary>'+LWDrone.factions.map(f=>faction(f,"epic")).join("")+'</details><div class="row"><button id="droneChipImportSave" class="primary">'+droneT("Enregistrer les puces sélectionnées")+'</button><button id="droneChipImportCancel">'+droneT("Annuler")+'</button></div></div>'
+}
+function droneChipImportPanel(){
+ return '<div class="drone-chip-edit"><label>'+droneT("Importer les puces (OCR, bêta)")+'<input id="droneChipOCR" type="file" accept="image/*" multiple '+(droneChipOcrBusy?"disabled":"")+'></label><small>'+droneT("Capture de Puce de Compétence avec les étoiles visibles. Plusieurs captures peuvent être sélectionnées ensemble.")+'</small><p id="droneChipOcrStatus" role="status">'+droneT(droneChipOcrMessage)+'</p><button id="droneChipBulk" '+(droneChipOcrBusy?"disabled":"")+'>'+droneT("Saisie groupée des puces")+'</button>'+droneChipImportEditor()+'</div>'
+}
+async function droneRunChipOCR(file){
+ const c=await invImage(file),ctx=c.getContext("2d");
+ return LWDroneOCR.chipLevelScan(ctx.getImageData(0,0,c.width,c.height))
+}
+
 function droneChipCardText(r){
  if(r.status!=="next")return '<p class="'+(r.status==="complete"?"ok":"warn")+'">'+(r.team?'T'+r.team+' · ':"")+droneT({locked:"Débloquer les puces avant de planifier.",availability:"Renseigne la disponibilité des puces.",faction:"Choisis une faction distincte pour cette escouade.",unknown:"Complète les quatre niveaux UR de cette faction, même si certaines puces ne sont pas acquises.",complete:"Objectifs UR terminés"}[r.status])+'</p>';
  const f=LWDrone.funding(r,dashStock("chip"),dashStock("chipChestChoiceGold")),a=r.from===-1?droneT("Acquérir la puce"):droneT("Puce à améliorer");
@@ -127,7 +184,7 @@ function droneChipPanel(){
  const levels=[["",droneT("Non renseigné")],["-1",droneT("Puce non acquise")],["0",droneT("Acquise, sans étoile (niv. 0)")],...Array.from({length:10},(_,i)=>[String(i+1),(language==="fr"?"Niv. ":"Lv. ")+(i+1)])];
  const knownUR=LWDrone.positions.map(p=>LWDrone.cleanChip(d.chips[LWDrone.chipId(f,"legendary",p)]).level);
  const sum=knownUR.every(n=>n!==null)?knownUR.reduce((s,n)=>s+Math.max(0,n),0):null;
- return '<section class="panel"><h3>'+droneT("Puces de compétence")+'</h3><div class="resource-edit"><label>'+droneT("Disponibilité des puces")+'<select id="droneChipAvailability">'+droneOpt([["",droneT("Non renseigné")],["available",droneT("Disponibles")],["locked",droneT("Pas encore débloquées")]],d.availability)+'</select></label><label>'+droneT("Ordre de progression des puces")+'<select id="droneChipMode">'+droneOpt([["balanced",droneT("Progression équilibrée")],["focus",droneT("T1 niveau 40 en priorité")]],d.mode)+'</select></label></div><small>'+droneT("Déblocage au jour 82 de l’après-saison.")+'</small><details><summary>'+droneT("Priorité des factions par escouade")+'</summary><div class="resource-edit">'+teamFields+'</div></details><div class="drone-recommendation">'+droneChipCardText(rec)+'</div><div class="drone-faction-switch">'+LWDrone.factions.map(k=>'<button data-drone-faction="'+k+'" class="'+(f===k?"active":"")+'">'+droneT(droneFactions[k])+(order.includes(k)?' · T'+(order.indexOf(k)+1):"")+'</button>').join("")+'</div><div class="row"><button data-drone-rarity="legendary" class="'+(r==="legendary"?"primary":"")+'">UR'+(sum!==null?" · "+sum+"/40":"")+'</button><button data-drone-rarity="epic" class="'+(r==="epic"?"primary":"")+'">SSR</button></div><div class="drone-chip-grid">'+tiles+'</div><div class="drone-chip-edit"><div class="row" style="align-items:center">'+droneChipIcon(f,r,pos)+'<div><b>'+droneT(dronePositionNames[pos])+' · '+(r==="legendary"?"UR":"SSR")+'</b>'+(m?.name_fr&&language==="fr"?'<small style="display:block">'+esc(m.name_fr)+'</small>':"")+'</div></div><div class="resource-edit"><label>'+droneT("Niveau actuel")+'<select id="droneChipLevel">'+droneOpt(levels,v.level)+'</select></label>'+droneInput("droneChipCopies","Exemplaires identiques en réserve",v.copies,0,1e9)+'</div><button id="droneChipSave" class="primary">'+droneT("Enregistrer la puce")+'</button></div>'+
+ return '<section class="panel"><h3>'+droneT("Puces de compétence")+'</h3>'+droneChipImportPanel()+'<div class="resource-edit"><label>'+droneT("Disponibilité des puces")+'<select id="droneChipAvailability">'+droneOpt([["",droneT("Non renseigné")],["available",droneT("Disponibles")],["locked",droneT("Pas encore débloquées")]],d.availability)+'</select></label><label>'+droneT("Ordre de progression des puces")+'<select id="droneChipMode">'+droneOpt([["balanced",droneT("Progression équilibrée")],["focus",droneT("T1 niveau 40 en priorité")]],d.mode)+'</select></label></div><small>'+droneT("Déblocage au jour 82 de l’après-saison.")+'</small><details><summary>'+droneT("Priorité des factions par escouade")+'</summary><div class="resource-edit">'+teamFields+'</div></details><div class="drone-recommendation">'+droneChipCardText(rec)+'</div><div class="drone-faction-switch">'+LWDrone.factions.map(k=>'<button data-drone-faction="'+k+'" class="'+(f===k?"active":"")+'">'+droneT(droneFactions[k])+(order.includes(k)?' · T'+(order.indexOf(k)+1):"")+'</button>').join("")+'</div><div class="row"><button data-drone-rarity="legendary" class="'+(r==="legendary"?"primary":"")+'">UR'+(sum!==null?" · "+sum+"/40":"")+'</button><button data-drone-rarity="epic" class="'+(r==="epic"?"primary":"")+'">SSR</button></div><div class="drone-chip-grid">'+tiles+'</div><div class="drone-chip-edit"><div class="row" style="align-items:center">'+droneChipIcon(f,r,pos)+'<div><b>'+droneT(dronePositionNames[pos])+' · '+(r==="legendary"?"UR":"SSR")+'</b>'+(m?.name_fr&&language==="fr"?'<small style="display:block">'+esc(m.name_fr)+'</small>':"")+'</div></div><div class="resource-edit"><label>'+droneT("Niveau actuel")+'<select id="droneChipLevel">'+droneOpt(levels,v.level)+'</select></label>'+droneInput("droneChipCopies","Exemplaires identiques en réserve",v.copies,0,1e9)+'</div><button id="droneChipSave" class="primary">'+droneT("Enregistrer la puce")+'</button></div>'+
  (r==="epic"?'<p class="drone-note">'+droneT("SSR : suivi descriptif, sans ordre d’investissement automatique.")+' '+droneT("Utiliser les UR dès leur acquisition. La SSR gauche de T1 peut rester utile uniquement pour les codes DPS sans dégâts subis.")+'</p>':"")+
  '<details><summary>'+droneT("Matériaux et coffres disponibles")+'</summary><div class="drone-stock-grid">'+droneInput("dronePremiumStock","Matériel de puces premium",dashStock("chip"),0,1e12)+droneInput("droneBasicStock","Matériel de Puce Basique",dashStock("chipBasic"),0,1e12)+droneInput("droneChoiceStock","Choix de puces légendaires",dashStock("chipChestChoiceGold"),0,1e12)+'</div><button id="droneChipStockSave">'+droneT("Enregistrer les stocks")+'</button><p class="drone-note">'+droneT("Fabriquer une UR : 800 matériaux premium.")+' '+droneT("Fabriquer une SSR : 400 matériaux basiques.")+'</p></details><p class="drone-note">'+droneT("Les coffres aléatoires ne sont pas comptés comme des puces au choix.")+' '+droneT("Le bonus de matériaux obtenu à l’ouverture des coffres n’est pas anticipé dans cette estimation.")+'</p><p class="drone-note">'+droneT("Pas de dépense automatique : actualise les niveaux et les stocks après l’amélioration.")+'</p></section>'
 }
@@ -148,28 +205,49 @@ function droneTrackerView(){
  return moduleTitle("Drone")+'<nav class="drone-switch" aria-label="Drone">'+Object.keys(titles).map(k=>'<button data-drone-section="'+k+'" class="'+(k===droneSection?"active":"")+'" aria-pressed="'+(k===droneSection)+'">'+droneT(titles[k])+'</button>').join("")+'</nav>'+
  (droneSection==="components"?droneComponentsPanel():droneSection==="chips"?droneChipPanel():droneSection==="boost"?droneCalcTracking("boost")+boostCalculatorPanel():droneCalcTracking("level")+droneCalculatorPanel())
 }
-// Fixed locations in a portrait screenshot, normalized to the supplied reference size.
-const droneOcrBoxes={radar:[118,293],thermal_imaging:[466,293],turbo_engine:[17,490],fuel_cell:[562,490],external_armor:[119,686],airborne_missile:[466,690]};
-function droneOcrMask(c,threshold){const ctx=c.getContext("2d"),im=ctx.getImageData(0,0,c.width,c.height);for(let n=0;n<im.data.length;n+=4){const y=.299*im.data[n]+.587*im.data[n+1]+.114*im.data[n+2],x=y>threshold?0:255;im.data[n]=im.data[n+1]=im.data[n+2]=x;im.data[n+3]=255}ctx.putImageData(im,0,0);return c}
 function droneOcrParse(text,kind){
  const s=String(text||"").replace(/\s/g,"").replace(/\.+$/,"");
  if(kind==="level"){const m=s.match(/^(?:NIV|LV)\.?([0-9]{1,2})$/i);return m&&Number(m[1])>=1&&Number(m[1])<=12?Number(m[1]):null}
  const m=s.match(/^([0-9]{1,2})%$/);return m&&Number(m[1])<=99?Number(m[1]):null
 }
+function droneComponentComplete(r){return r&&Number.isInteger(r.level)&&r.level>=1&&r.level<=12&&(r.level<8||r.level===12||Number.isInteger(r.percent)&&r.percent>=0&&r.percent<=99||Number.isInteger(r.points)&&r.points>=0&&r.points<LWDrone.need(r.level))}
+async function droneOcrFallback(norm,box,kind){
+ try{
+  const c=brCrop(norm,...box,5),ctx=c.getContext("2d"),im=ctx.getImageData(0,0,c.width,c.height),yellow=kind==="percent";
+  for(let n=0;n<im.data.length;n+=4){const r=im.data[n],g=im.data[n+1],b=im.data[n+2],x=(yellow?r>150&&g>110&&r-b>45&&g-b>25:Math.min(r,g,b)>155&&Math.max(r,g,b)-Math.min(r,g,b)<65)?0:255;im.data[n]=im.data[n+1]=im.data[n+2]=x;im.data[n+3]=255}ctx.putImageData(im,0,0);
+  const worker=await brOCRWorker();await worker.setParameters({tessedit_char_whitelist:yellow?"0123456789%":"0123456789.NivLlv",tessedit_pageseg_mode:7});const a=(await worker.recognize(c)).data;return Number(a.confidence)>=45?droneOcrParse(a.text,kind):null
+ }catch{return null}
+}
 async function droneRunOCR(file){
  const c=await invImage(file);if(c.height<1460||c.height>1612)throw Error("aspect");
  const norm=brCanvas(691,1536);norm.getContext("2d").drawImage(c,0,0,691,1536);
- const worker=await brOCRWorker(),rows={};let count=0,step=0;
- for(const [id,[x,y]] of Object.entries(droneOcrBoxes)){
-  const read=async(kind)=>{const level=kind==="level",box=level?[x+29,y+81,84,30]:[x+3,y+3,71,27];const tile=droneOcrMask(brCrop(norm,...box,4),level?181:148);await worker.setParameters({tessedit_char_whitelist:level?"0123456789.NivLlv":"0123456789%",tessedit_pageseg_mode:7});const a=(await worker.recognize(tile)).data;return Number(a.confidence)>=45?droneOcrParse(a.text,kind):null};
-  const level=await read("level"),percent=level>=8&&level<12?await read("percent"):null;
-  if(level!==null)count++;rows[id]={level,percent,points:null,use:level!==null&&(level<8||level===12||percent!==null)};
+ const scan=LWDroneOCR.componentScan(norm.getContext("2d").getImageData(0,0,691,1536)),rows={};let step=0;
+ if(Object.values(scan).filter(x=>x.frame).length<3)throw Error("recognition");
+ for(const [id,q] of Object.entries(scan)){
+  let {level,percent}=q;
+  if(q.frame&&level===null)level=await droneOcrFallback(norm,q.levelBox,"level");
+  if(q.frame&&level>=8&&level<12&&percent===null)percent=await droneOcrFallback(norm,q.percentBox,"percent");
+  const row={level,percent,points:null,use:false};row.use=droneComponentComplete(row);rows[id]=row;
   const e=document.getElementById("droneOcrStatus");if(e)e.textContent=tr("Lecture en cours…")+" "+(++step)+"/6";
  }
- if(count<3)throw Error("recognition");return {date:localDayKey(new Date()),rows,ocr:true}
+ if(!Object.values(rows).some(r=>r.level!==null))throw Error("recognition");
+ return {date:localDayKey(new Date()),rows,ocr:true}
 }
 document.addEventListener("change",async e=>{
  const el=e.target;
+ if(el.id==="droneChipOCR"){
+  if(droneChipOcrBusy||!el.files?.length)return;
+  const files=Array.from(el.files);droneChipOcrBusy=true;droneChipOcrMessage="Lecture en cours…";droneChipDraft=null;render();
+  const observations=[];let failures=0,done=0;
+  try{
+   for(const file of files){try{observations.push(...await droneRunChipOCR(file))}catch{failures++}done++;const status=document.getElementById("droneChipOcrStatus");if(status)status.textContent=tr("Lecture en cours…")+" "+done+"/"+files.length}
+   droneChipDraft=droneChipDraftStart(observations);
+   droneChipOcrMessage=observations.length?"Lecture terminée : vérifie les valeurs reconnues.":"Aucun niveau reconnu. Vérifie la capture ou complète la saisie groupée.";
+   if(failures)droneChipOcrMessage=tr(droneChipOcrMessage)+" · "+tr("Capture non lue")+" : "+failures;
+  }finally{droneChipOcrBusy=false;render()}return
+ }
+ if(el.dataset?.droneChipImportUse&&droneChipDraft){droneChipDraft.rows[el.dataset.droneChipImportUse].use=el.checked;return}
+ if(el.dataset?.droneChipImportLevel&&droneChipDraft){const id=el.dataset.droneChipImportLevel,r=droneChipDraft.rows[id];r.level=droneRead(el.value);r.use=int(r.level,-1,10);r.conflict=false;const ck=document.querySelector('[data-drone-chip-import-use="'+id+'"]');if(ck)ck.checked=r.use;return}
  if(el.id==="droneComponentOCR"){
   if(droneOcrBusy||!el.files?.[0])return;const file=el.files[0];droneOcrBusy=true;droneOcrMessage="Lecture en cours…";droneComponentDraft=null;render();
   try{droneComponentDraft=await droneRunOCR(file);droneOcrMessage="Lecture terminée : vérifie les valeurs reconnues."}
@@ -194,12 +272,19 @@ document.addEventListener("click",e=>{
  if(b.dataset.droneSection){droneSection=b.dataset.droneSection;if(droneSection==="level")droneCalc.open=true;if(droneSection==="boost")boostCalc.open=true;render();return}
  if(b.id==="droneReadingStart"&&!droneOcrBusy){droneDraftStart(droneModel());render();return}
  if(b.id==="droneReadingCancel"){droneComponentDraft=null;render();return}
- if(b.id==="droneSelectAll"&&droneComponentDraft){for(const r of Object.values(droneComponentDraft.rows))r.use=r.level!==null;render();return}
+ if(b.id==="droneSelectAll"&&droneComponentDraft){for(const r of Object.values(droneComponentDraft.rows))r.use=droneComponentComplete(r);render();return}
  if(b.id==="droneReadingSave"&&droneComponentDraft){
-  const d=droneComponentDraft,rows={};for(const [id,r] of Object.entries(d.rows))if(r.use){if(r.level===null){alert(tr("Enregistrement impossible : vérifie la date, les niveaux, les points et les pourcentages."));return}rows[id]=r}
+  const d=droneComponentDraft,rows={};for(const [id,r] of Object.entries(d.rows))if(r.use){if(!droneComponentComplete(r)){alert(tr("Enregistrement impossible : vérifie la date, les niveaux, les points et les pourcentages."));return}rows[id]=r}
   const out=d.date<=localDayKey(new Date())?LWDrone.record(droneModel(),d.date,rows):null;
   if(!out){alert(tr("Enregistrement impossible : vérifie la date, les niveaux, les points et les pourcentages."));return}
   if(droneSaveModel(out)){droneComponentDraft=null;droneOcrMessage="Relevé enregistré";render()}return
+ }
+ if(b.id==="droneChipBulk"&&!droneChipOcrBusy){droneChipDraft=droneChipDraftStart([],true);droneChipOcrMessage="";render();return}
+ if(b.id==="droneChipImportCancel"){droneChipDraft=null;droneChipOcrMessage="";render();return}
+ if(b.id==="droneChipImportSave"&&droneChipDraft){
+  const d=droneChipApply(droneModel(),droneChipDraft.rows);
+  if(!d){alert(tr("Au moins une puce valide doit être sélectionnée."));return}
+  if(droneSaveModel(d)){droneChipDraft=null;droneChipOcrMessage="Puces enregistrées";render()}return
  }
  if(b.dataset.droneFaction){droneChipFaction=b.dataset.droneFaction;render();return}
  if(b.dataset.droneRarity){droneChipRarity=b.dataset.droneRarity;render();return}
