@@ -1,0 +1,19 @@
+{
+  "dependencies": {
+    "@capacitor/android": "9.2.1",
+    "@capacitor/cli": "9.2.1",
+    "@capacitor/core": "9.2.1",
+    "@capacitor/ios": "9.2.1"
+  },
+  "private": true,
+  "name": "lwpt-native-preview",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "stage": "node stage.mjs",
+    "android:prepare": "npm run stage && node prepare.mjs android",
+    "ios:prepare": "npm run stage && node prepare.mjs ios",
+    "android:debug": "npm run stage && node prepare.mjs android --debug"
+  }
+}
