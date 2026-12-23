@@ -61,10 +61,10 @@ const sectionGuide = (() => {
     armament: {
       "fr": ["Dans la Zone interdite, relève la zone, le dernier boss vaincu et la puissance affichée.","Pour simuler la suite, indique le rang, la progression de la pièce et tes stocks de matériaux, de noyaux et de pétrole."],
       "en": ["In the Restricted Area, note the zone, last boss defeated and displayed troop power.","To simulate upgrades, enter the rank, item progress and your stocks of materials, cores and oil."],
-      "es": ["En la zona prohibida, anota la zona, el último jefe derrotado y el poder mostrado.","Para simular mejoras, indica el rango, el progreso de la pieza y tus reservas de materiales, núcleos y petróleo."],
-      "pt-BR": ["Na zona proibida, anote a zona, o último chefe derrotado e o poder exibido.","Para simular melhorias, informe o grau, o progresso do item e os estoques de materiais, núcleos e petróleo."],
-      "it": ["Nella zona proibita annota zona, ultimo boss sconfitto e potenza indicata.","Per simulare miglioramenti inserisci grado, progressi del pezzo e scorte di materiali, nuclei e petrolio."],
-      "de": ["Erfasse im Sperrgebiet die Zone, den letzten besiegten Boss und die angezeigte Stärke.","Gib für die Simulation Rang, Fortschritt des Teils und Bestände an Material, Kernen und Öl an."]
+      "es": ["En «Entrenamiento de Área Restringida», anota el nivel del Área Restringida, el último jefe derrotado y el valor de «Poder».","Para simular mejoras, indica el rango, el progreso de la pieza y tus reservas de materiales, núcleos y petróleo."],
+      "pt-BR": ["Em “Treinamento em Área Restrita”, anote o nível da Área Restrita, o último chefe derrotado e o valor de “Poder”.","Para simular melhorias, informe o grau, o progresso do item e os estoques de materiais, núcleos e petróleo."],
+      "it": ["In «Addestramento Area Limitata», annota il livello dell’Area Limitata, l’ultimo boss sconfitto e il valore di «Potenza».","Per simulare miglioramenti inserisci grado, progressi del pezzo e scorte di materiali, nuclei e petrolio."],
+      "de": ["Notiere unter „Sperrzonenausbildung“ das Sperrzonen-Lv., den letzten besiegten Boss und die angezeigte Kampfkraft.","Gib für die Simulation Rang, Fortschritt des Teils und Bestände an Material, Kernen und Öl an."]
     },
     resources: {
       "fr": ["Indique les stocks actuels et tes gains estimés pour prévoir quand tes objectifs seront accessibles.","Dans Inventaire / OCR, utilise des captures du même relevé. Vérifie les quantités et laisse les valeurs inconnues vides."],
