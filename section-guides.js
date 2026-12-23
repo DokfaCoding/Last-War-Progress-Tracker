@@ -53,10 +53,10 @@ const sectionGuide = (() => {
     gorilla: {
       "fr": ["Recopie les niveaux des trois entraînements, puis l’affinité et la promotion de ton Suzerain.","Dans Calcul des coûts, indique tes stocks et choisis une cible pour voir ce qui te manque."],
       "en": ["Copy the three training levels, then your Overlord’s bond and promotion.","In the cost calculator, enter your stocks and choose a goal to see what you still need."],
-      "es": ["Copia los tres niveles de entrenamiento, la afinidad y la promoción del Suzerain.","En Cálculo de costes, indica tus existencias y elige un objetivo para ver qué te falta."],
-      "pt-BR": ["Copie os três níveis de treino, a afinidade e a promoção do Suzerain.","Em Cálculo de custos, informe os estoques e escolha uma meta para ver o que falta."],
-      "it": ["Copia i tre livelli di allenamento, l’affinità e la promozione del Suzerain.","In Calcolo costi inserisci le scorte e scegli un obiettivo per vedere cosa manca."],
-      "de": ["Übertrage die drei Trainingsstufen, die Bindung und die Aufwertung des Suzerain.","Gib in der Kostenberechnung deine Bestände an und wähle ein Ziel, um den Fehlbedarf zu sehen."]
+      "es": ["Copia los tres niveles de entrenamiento, el vínculo y la promoción del Señor Supremo.","En Cálculo de costes, indica tus existencias y elige un objetivo para ver qué te falta."],
+      "pt-BR": ["Copie os três níveis de treino, o vínculo e a promoção do Soberano.","Em Cálculo de custos, informe os estoques e escolha uma meta para ver o que falta."],
+      "it": ["Copia i tre livelli di allenamento, l’affinità e la promozione dell’Overlord.","In Calcolo costi inserisci le scorte e scegli un obiettivo per vedere cosa manca."],
+      "de": ["Übertrage die drei Trainingsstufen, die Bindung und die Aufwertung des Overlords.","Gib in der Kostenberechnung deine Bestände an und wähle ein Ziel, um den Fehlbedarf zu sehen."]
     },
     armament: {
       "fr": ["Dans la Zone interdite, relève la zone, le dernier boss vaincu et la puissance affichée.","Pour simuler la suite, indique le rang, la progression de la pièce et tes stocks de matériaux, de noyaux et de pétrole."],
