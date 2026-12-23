@@ -1,8 +1,8 @@
 # Relevé des vidéos du jeu
 
-Chaque cellule renseignée est une lecture confirmée à l’écran. Le repère **NN@secondes** désigne le fichier **10000945NN.mp4** et le temps de présentation de l’image clé en secondes depuis le début du fichier. Les sauts de ligne sont réunis. Les clés françaises restent stables. Le tableau des propositions initiales est conservé séparément.
+Chaque cellule renseignée est une lecture confirmée à l’écran. Le repère **NN@secondes** désigne le fichier **10000945NN.mp4** et le temps de présentation de l’image clé en secondes depuis le début du fichier. Les sauts de ligne sont réunis.
 
-Échantillonnage des 710 images clés des neuf vidéos, avec agrandissement ciblé. « — » indique une preuve absente des images examinées, sans exclure un passage entre deux images. « ? » signale une correspondance incertaine. Les noms de menus au singulier peuvent rester au pluriel dans une phrase explicative.
+Échantillonnage des 710 images clés des neuf vidéos, avec agrandissement ciblé. « — » indique une preuve absente des images examinées, sans exclure un passage entre deux images. Les noms de menus au singulier peuvent rester au pluriel dans une phrase explicative.
 
 | Clé ou contexte | FR | ES | PT-BR | IT | DE |
 |---|---|---|---|---|---|
@@ -32,23 +32,34 @@ Chaque cellule renseignée est une lecture confirmée à l’écran. Le repère 
 | Boutique · onglet | Honneur (83@32.086) | Honor (87@107.085) | — | Onore (92@113.698) | Ehren (90@55.419) |
 | Technologie +100 % | EXPERT EN DUEL (85@20.213) | EXPERTO EN DUELO (87@28.003) | Especialista em Duelo (89@29.068) | ESPERTO DI DUELLI (92@35.983) | Duell-Experte (90@33.949) |
 | Technologie II | MAÎTRE DU DUEL II (85@25.097) | MAESTRO DE DUELO II (87@32.883) | Mestre de Duelo II (89@34.919) | MAESTRO DEL DUELLO II (92@38.934) | Duell-Meister II (90@38.818) |
+| Inventaire · titre du badge | — | Insignia de Héroe Rango-UR (88@9.406) | Distintivo Herói UR (89@21.265) | Badge dell'eroe leggendario (92@24.233) | UR-Heldenabzeichen (90@18.306) |
+| Événement cité dans la description du badge | — | Promoción de Héroe (88@9.406) | Promoção de Herói (89@21.265) | Promozione dell’eroe (92@24.233) | Heldenbeförderung (90@18.306) |
+| Céramique · équipement ou Honneur | Céramique Diélectrique (85@2.670) | Cerámica Dieléctrica (87@115.863) | — | Ceramica dielettrica (92@122.523) | Dielektrische Keramik (90@63.231) |
+| Décorations · fiche en bas de la galerie | DIEU DU JUGEMENT (85@43.603) | — | Deus do Julgamento (89@48.574) | DIO DEL GIUDIZIO (92@107.751) | Gott des Urteils (90@142.432) |
 
-## Vérifications restantes
+## Interprétation après la seconde lecture
 
-Pour ES, PT-BR, IT et DE, sauf précision contraire :
+- **Promotion.** Christopher confirme « Promotion de héros » en français. Les quatre descriptions du badge citent le nom de l’événement. Le titre de l’objet est distinct. « Promotion UR » reste la formulation de l’application pour le changement SSR → UR. Le texte long du badge est traduit dans les dictionnaires, sans créer d’écran ni attendre le retour de l’événement.
+- **Étoiles et défense.** « Sous-palier » est une description de Dokfa. La case est vérifiée dans les cinq langues. « Défense » sert aussi de rôle de héros avec Attaque et Soutien. Aucun autre menu du mur à rechercher.
+- **Équipement.** Christopher confirme légendaire = UR et mythique = MR. L’onglet s’appelle simplement Honneur. Les noms des objets sont repris là où ils sont visibles. Les phrases de conseil peuvent décrire les raretés.
+- **VS.** Christopher confirme que le premier profil (+100 %) correspond à Expert en duel. Le I est un repère du Tracker, absent du titre affiché. Le deuxième profil reste Maître du Duel II (+150 % cumulé dans le Tracker). Les deux sélecteurs utilisent les mêmes textes. Aucune modification du barème.
+- **XP.** Le calculateur d’expérience affiche « Au-delà du niveau 150, recherche Extension de base requise. » lorsque la cible dépasse 150. Il s’agit d’un avertissement sur une recherche, sans rapport avec les décorations. Le nom et la condition n’ont pas été validés par les vidéos. Aucun changement de règle.
+- **Événements.** Les images numérotées du tableau ne prouvent aucune équivalence avec « Code avion ». Les passages observés montrent Code 39 ou la recherche technologique. Les récompenses aux paliers de 2 et 3 milliards restent une mention du Tracker, de priorité secondaire.
+- **Arène.** Les quatre intitulés du tableau sont vérifiés. Aucun enregistrement anglais n’a été utilisé.
 
-- Promotion UR — fiche de changement de rareté SSR vers UR.
-- Sous-palier de l’étoile — infobulle de fraction d’étoile.
-- Défense — intitulé autonome du menu du mur, distinct de la case.
-- Ultimate Overlord — fin de la liste des rangs après As d’Élite.
-- Zone interdite — titre du mode de combat.
-- Céramique diélectrique — fiche du matériau dans le stock.
-- Plans légendaires — ? équivalence légendaire avec UR, plan et rareté sur la même fiche.
-- Plans mythiques — ? équivalence mythique avec MR, même contrôle. PT-BR manque aussi des deux fiches de la boutique.
-- Extension de base — fiche de décoration ou technologie avec nom complet.
-- Dieu du jugement — fiche du bonus ou de la décoration avec nom complet.
-- Code avion — ? événement avec intitulé complet, le numéro 39 seul ne permet pas de conclure.
-- Boutique d’honneur — titre complet de la boutique, onglet également absent en PT-BR.
-- Maître du Duel I / II — ? technologie I, le jeu affiche Expert à +100 %, sans I. Vérifier le rapprochement avec le barème avant de renommer I. La technologie II est lisible.
+## Anomalie fonctionnelle à traiter séparément
 
-IT : « Bond Rating » est le titre affiché. Le nom italien isolé reste à confirmer. FR : l’arène manque comme point de comparaison. EN : aucune vidéo fournie.
+Christopher confirme que la frise s’arrête à As d’Élite. Dans index.html, gorillaBondName comporte un douzième nom et gorillaBondPicker génère 12 groupes. Les valeurs 111 à 120 affichent donc Ultimate Overlord I à X. Dans inventory.js, overlordBondCap peut atteindre 120 dès que les trois entraînements sont à 600, et les estimations de marche acceptent ces valeurs. Le calculateur et la validation de saisie les admettent aussi. Aucun changement de plafond, de données existantes ou de calcul dans ce correctif de texte.
+
+## Preuves encore manquantes
+
+Seul écran à demander maintenant : **Zone interdite**, avec le titre du mode visible. La Zone d’armement ne permet pas de le vérifier.
+
+| Langue | Écran demandé | Lacune facultative si une image existe déjà |
+|---|---|---|
+| ES | Zone interdite | Fiche de la décoration au bas de la galerie. « Dios del juicio » reste descriptif. |
+| PT-BR | Zone interdite | Onglet Honneur de la boutique, en haut pour les deux plans et plus bas pour la céramique. La seconde lecture du fichier 89 à trois images par seconde ne montre pas cet onglet. Les noms restent descriptifs. |
+| IT | Zone interdite | Aucune. La fenêtre d’affinité porte « Bond Rating ». |
+| DE | Zone interdite | Aucune. |
+
+Pas de capture supplémentaire à demander pour la promotion, les sous-paliers, la défense, la fin de la frise, les équivalences de rareté, la recherche d’XP, le Code avion, l’arène ou les deux technologies.
