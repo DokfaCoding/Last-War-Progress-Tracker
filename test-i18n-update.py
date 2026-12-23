@@ -55,12 +55,12 @@ with sync_playwright() as p:
     assert page.evaluate('Object.keys(translations)') == ['fr','en']
     assert page.evaluate('caches.keys().then(k=>k.length)') == 2
     print('Candidate waiting, old tab retained')
-    worker = next(w for w in ctx.service_workers if w.evaluate('RELEASE') == '1.16.1-i18n')
+    worker = next(w for w in ctx.service_workers if w.evaluate('RELEASE') == '1.16.1-guides')
     print('workers',len(ctx.service_workers),worker.evaluate('RELEASE'))
     page.close()
     import time
     for attempt in range(100):
-        if worker.evaluate('caches.keys().then(k=>k.length===1 && k[0].endsWith("1.16.1-i18n"))'):
+        if worker.evaluate('caches.keys().then(k=>k.length===1 && k[0].endsWith("1.16.1-guides"))'):
             break
         time.sleep(.05)
     else:
@@ -69,10 +69,12 @@ with sync_playwright() as p:
     ctx.set_offline(True)
     page.goto(url)
     assert page.evaluate('language') == 'en'
-    assert page.evaluate('({...localStorage})') == stored
+    updated = page.evaluate('({...localStorage})')
+    assert {k:v for k,v in updated.items() if not k.startswith('lwpt.guide.v1.')} == stored
+    assert updated['lwpt.guide.v1.dashboard'] == '1'
     print("After update",page.evaluate('[Object.keys(translations),document.querySelector("header small").textContent]'), page.evaluate("caches.keys()"))
     assert page.evaluate('Object.keys(translations)') == ['fr','en','es','pt-BR','it','de']
-    assert page.evaluate('caches.keys().then(keys=>keys[0].endsWith("1.16.1-i18n"))')
+    assert page.evaluate('caches.keys().then(keys=>keys[0].endsWith("1.16.1-guides"))')
     for lang in ['fr','en','es','pt-BR','it','de']:
         page.click('#languageToggle')
         page.click('[data-language="'+lang+'"]')
