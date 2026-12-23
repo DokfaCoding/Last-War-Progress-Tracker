@@ -1,5 +1,7 @@
 # Terminologie à vérifier dans le jeu
 
+Voir le [relevé horodaté des vidéos](VIDEOS.md) pour les corrections et les points encore ouverts.
+
 Ces formulations sont provisoires. Une capture de la même rubrique dans chaque langue permettrait de vérifier le libellé et le contexte. EW, les identifiants de héros, les grades UR, SSR et SR et les repères de saison restent inchangés.
 
 | Source | ES | PT-BR | IT | DE | Motif de vérification |
