@@ -20,13 +20,13 @@ Capacitor 9.2.1 est épinglé pour le CLI, le cœur et les deux plateformes. Ces
 
 ## Contenu et réseau
 
-inputs.json autorise douze sources par nom et SHA-256. Réexaminer chaque changement avant de mettre à jour les empreintes. stage.mjs ajoute preview.js et prépare uniquement la copie locale. prepare.mjs compare les treize fichiers octet par octet après synchronisation et tolère deux marqueurs Cordova vides. Aucun parcours récursif du dépôt. Aucun brouillon, test, export personnel, cliché de contribution ou fichier de configuration privé dans www.
+inputs.json autorise douze sources par nom et SHA-256. Réexaminer chaque changement avant de mettre à jour les empreintes. stage.mjs ajoute preview.js et prépare uniquement la copie locale. prepare.mjs compare les dix-neuf fichiers octet par octet après synchronisation et tolère deux marqueurs Cordova vides. Aucun parcours récursif du dépôt. Aucun brouillon, test, export personnel, cliché de contribution ou fichier de configuration privé dans www.
 
 La copie conserve 31 portraits de base attribués au wiki, les illustrations intégrées d’équipement et de drone et l’icône web. Elle écarte les variantes de portraits provenant de joueurs et les quatre exemples de captures. Cela peut réduire la reconnaissance de certaines apparences. Valider la provenance et les droits de chaque visuel, marque et icône avant diffusion. Les ressources natives du modèle Capacitor restent provisoires.
 
-Le contenu embarqué remplace le manifeste et le service worker de Pages. La [configuration](https://capacitorjs.com/docs/config) ne charge aucune URL distante. Une politique de sécurité bloque les connexions, scripts distants, images externes et workers dans la page. Le code en ligne reste nécessaire à cet index. Le panneau de contribution est masqué, la destination et la clé publique sont retirées. Les liens externes ouverts volontairement nécessitent toujours Internet.
+Le contenu embarqué remplace le manifeste et le service worker de Pages. La [configuration](https://capacitorjs.com/docs/config) ne charge aucune URL distante. Une politique de sécurité bloque les connexions, scripts distants, images externes et workers distants dans la page. Le code en ligne reste nécessaire à cet index. Le panneau de contribution est masqué, la destination et la clé publique sont retirées. Les liens externes ouverts volontairement nécessitent toujours Internet.
 
-Les parcours qui chargent Tesseract.js 5.1.1 sur jsDelivr nécessitent aussi son worker, le cœur WASM et les données linguistiques. Ces dépendances, les icônes distantes et le modèle OCR distant ne sont pas disponibles dans cet aperçu, même connecté. Les traitements locaux restent à qualifier. Aucun résultat OCR réel validé. Avant activation, examiner licences, taille, chemins locaux, sécurité du bridge et consentement.
+Le [prototype OCR local](OCR.md) embarque Tesseract, les deux variantes WASM et le modèle anglais. Les ressources externes et le modèle appris distant restent indisponibles.
 
 ## Transfert et vérification
 

@@ -1,3 +1,4 @@
+import {addOCR} from './ocr.mjs';
 import {readFileSync,writeFileSync,mkdirSync,readdirSync,lstatSync} from 'node:fs';
 import {createHash} from 'node:crypto';
 import assert from 'node:assert/strict';
@@ -17,7 +18,7 @@ bundle.set('portraits.js','const builtinPortraitPack = '+JSON.stringify({
   format:pack.format,version:pack.version,source:'Wiki Last War Survival',
   portraits:pack.portraits,variants:{}
 })+';');
-const policy = "default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'none'; worker-src 'none'; base-uri 'none'; form-action 'none'";
+const policy = "default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'none'; worker-src 'self'; base-uri 'none'; form-action 'none'";
 let html = bundle.get('index.html').toString()
   .replace('</head>','<style>.wall-feedback{display:none!important}</style></head>')
   .replace('<link rel="manifest" href="manifest.webmanifest">','')
@@ -28,6 +29,7 @@ let html = bundle.get('index.html').toString()
 assert(html.includes(policy) && html.includes('src="preview.js"') && html.includes('keys=[];if(!keys.length)'));
 bundle.set('index.html',html);
 bundle.set('preview.js',readFileSync('preview.js'));
+addOCR(bundle);
 mkdirSync('www',{recursive:true});
 assert(lstatSync('www').isDirectory());
 for(const file of readdirSync('www')) {
