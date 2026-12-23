@@ -4,8 +4,7 @@
   let registration = null, installPrompt = null, failure = false, starting = true;
   let durable = null;
   const standalone = () => window.matchMedia("(display-mode: standalone)").matches || navigator.standalone === true;
-  const lang = () => document.documentElement.lang === "en" ? "en" : "fr";
-  const t = (fr, en) => lang() === "en" ? en : fr;
+  const t = uiPair;
   function refresh() {
     const status = document.getElementById("offlineStatus"), badge = document.getElementById("offlineBadge");
     if (badge) {

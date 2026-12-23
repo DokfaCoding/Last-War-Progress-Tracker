@@ -1,17 +1,17 @@
 "use strict";
 // Bump RELEASE and update REQUIRED when publishing any new application version.
 // Keep a single coherent offline version; do not activate an update while old tabs are open.
-const RELEASE = "1.16.1";
+const RELEASE = "1.16.1-i18n";
 const SCOPE = self.registration.scope;
 const PREFIX = "lwpt-shell:" + SCOPE + ":";
 const CACHE = PREFIX + RELEASE;
 const absolute = path => new URL(path, SCOPE).href;
 const REQUIRED = [
   "index.html",
-  "i18n.js?v=1.9.3", "portraits.js?v=1.7.9", "wall-scan.js?v=1.8.17",
+  "i18n.js?v=1.16.1-i18n", "portraits.js?v=1.7.9", "wall-scan.js?v=1.8.17",
   "strategy.js?v=1.15.12", "inventory.js?v=1.15.11-chest-ocr",
   "drone-data.js?v=1.15.12", "drone.js?v=1.15.12", "drone-ocr.js?v=1.15.14",
-  "drone-ui.js?v=1.16.0", "offline.js?v=1.16.1",
+  "drone-ui.js?v=1.16.0", "offline.js?v=1.16.1-i18n",
   "manifest.webmanifest", "app-icon-192.png", "app-icon-512.png",
   "assets/import-examples/ew.webp", "assets/import-examples/gear.webp",
   "assets/import-examples/skills.webp", "assets/import-examples/wall.webp"
