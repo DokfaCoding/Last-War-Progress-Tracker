@@ -28,7 +28,7 @@ def nav(tab):
  t.locator('#nav [data-tab="'+tab+'"]').first.evaluate('e=>e.click()')
  assert t.inner_text('#view').strip()
 def snapshot():
- return t.evaluate('Object.fromEntries(Object.entries(localStorage).filter(([k])=>k!=="rain.hero.language.v1"))')
+ return t.evaluate('Object.fromEntries(Object.entries(localStorage).filter(([k])=>k!=="rain.hero.language.v1"&&!k.startsWith("lwpt.guide.v1.")))')
 # Observe keys without supplying any translations, including when the OCR panel opens.
 def observe():
  t.evaluate("""() => {
