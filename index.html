@@ -77,6 +77,7 @@ footer .contact-footer{border:0;background:none;color:#a8cdfb;text-decoration:un
 .contact-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:12px}
 .contact-head h2{margin:0;font-size:18px}
 .contact-head button{min-width:40px;min-height:40px;font-size:20px;line-height:1;padding:4px}
+#contactInvitation{margin:0 0 12px;line-height:1.45;overflow-wrap:anywhere}
 .contact-option{background:var(--ui-panel);border:1px solid var(--line);border-radius:12px;padding:12px;margin:9px 0}
 .contact-option small{display:block;color:var(--muted);margin-bottom:5px}
 .contact-option .contact-identity{font-size:16px;overflow-wrap:anywhere;user-select:text}
@@ -406,7 +407,8 @@ nav#nav #navExtras>button{border-radius:12px}
 </details>
 <div id="view"></div><input type="file" id="file" accept=".json,application/json" hidden><input type="file" id="portraitFile" accept=".json,application/json" hidden><footer><p data-i18n="Ta progression reste enregistrée dans ce navigateur. Pense à exporter une sauvegarde JSON. Seules les contributions volontaires à la reconnaissance des captures sont envoyées.">Ta progression reste enregistrée dans ce navigateur. Pense à exporter une sauvegarde JSON. Seules les contributions volontaires à la reconnaissance des captures sont envoyées.</p><div class="creator-credit"><span data-i18n="Créé par Dokfa">Créé par Dokfa</span><span aria-hidden="true">·</span><button type="button" class="contact-footer" data-open-contact data-i18n="Contact">Contact</button></div></footer></main>
 <dialog id="importExampleDialog" class="import-example-dialog" aria-labelledby="importExampleHeading"><div class="import-example-dialog-head"><h2 id="importExampleHeading"></h2><button type="button" id="importExampleClose" data-i18n="Fermer">Fermer</button></div><div class="import-example-dialog-body"><img id="importExampleImage" alt=""><p id="importExampleNote" hidden></p></div></dialog>
-<dialog id="contactDialog" class="contact-dialog" aria-labelledby="contactHeading"><div class="contact-head"><h2 id="contactHeading" data-i18n="Contacter Dokfa">Contacter Dokfa</h2><button type="button" data-close-contact aria-label="Fermer" title="Fermer">×</button></div>
+<dialog id="contactDialog" class="contact-dialog" aria-labelledby="contactHeading" aria-describedby="contactInvitation"><div class="contact-head"><h2 id="contactHeading" data-i18n="Contacter Dokfa">Contacter Dokfa</h2><button type="button" data-close-contact aria-label="Fermer" title="Fermer">×</button></div>
+<p id="contactInvitation" data-i18n="Une idée pour l’appli, une traduction à corriger ou un retour à partager ? Écris-moi en jeu ou sur Discord.">Une idée pour l’appli, une traduction à corriger ou un retour à partager ? Écris-moi en jeu ou sur Discord.</p>
 <div class="contact-option"><small data-i18n="En jeu">En jeu</small><div class="row"><b class="contact-identity">Dokfa</b><button type="button" class="contact-copy" data-copy-contact="Dokfa" data-i18n="Copier le pseudo">Copier le pseudo</button></div><span class="contact-meta">Rain · <span data-i18n="Serveur">Serveur</span> 1033</span></div>
 <div class="contact-option" id="contactDiscord" hidden><small>Discord</small><div class="row"><b class="contact-identity" id="discordIdentity"></b><button type="button" class="contact-copy" id="discordCopy" data-i18n="Copier le pseudo">Copier le pseudo</button></div><a id="discordLink" target="_blank" rel="noopener noreferrer" hidden data-i18n="Ouvrir Discord">Ouvrir Discord</a></div>
 <small class="contact-message" id="contactMessage" role="status" aria-live="polite"></small></dialog>
@@ -3853,6 +3855,28 @@ document.addEventListener("click",async e=>{const b=e.target.closest("button");i
 });
 
 Object.assign(translations.en,{"Contact":"Contact","Contacter Dokfa":"Contact Dokfa","En jeu":"In game","Serveur":"Server","Copier le pseudo":"Copy username","Ouvrir Discord":"Open Discord","Copié !":"Copied!","Sélectionne le pseudo pour le copier.":"Select the username to copy it.","Fermer":"Close"});
+const contactInvitation = "Une idée pour l’appli, une traduction à corriger ou un retour à partager ? Écris-moi en jeu ou sur Discord.";
+translations.en[contactInvitation] = "Have an idea for the app, a translation correction or other feedback? Message me in the game or on Discord.";
+Object.assign(translations["es"], {
+ [contactInvitation]: "¿Tienes una idea para la aplicación, una corrección de traducción o algún comentario? Escríbeme en el juego o por Discord.",
+ "Copié !": "¡Copiado!",
+ "Sélectionne le pseudo pour le copier.": "Selecciona el nombre para copiarlo."
+});
+Object.assign(translations["pt-BR"], {
+ [contactInvitation]: "Tem uma ideia para o aplicativo, uma correção de tradução ou algum comentário? Fale comigo no jogo ou pelo Discord.",
+ "Copié !": "Copiado!",
+ "Sélectionne le pseudo pour le copier.": "Selecione o nome para copiá-lo."
+});
+Object.assign(translations["it"], {
+ [contactInvitation]: "Hai un’idea per l’app, una traduzione da correggere o un commento? Scrivimi nel gioco o su Discord.",
+ "Copié !": "Copiato!",
+ "Sélectionne le pseudo pour le copier.": "Seleziona il nome per copiarlo."
+});
+Object.assign(translations["de"], {
+ [contactInvitation]: "Hast du eine Idee für die App, eine Übersetzungskorrektur oder anderes Feedback? Schreib mir im Spiel oder auf Discord.",
+ "Copié !": "Kopiert!",
+ "Sélectionne le pseudo pour le copier.": "Wähle den Spielernamen aus, um ihn zu kopieren."
+});
 const contactDiscord={name:"dokfa_",url:""};
 let contactOpener=null;
 function openContact(button){
