@@ -1,0 +1,11 @@
+{
+  "appId": "com.example.lwpt.preview",
+  "appName": "LWPT Preview",
+  "webDir": "www",
+  "loggingBehavior": "none",
+  "server": {
+    "hostname": "localhost",
+    "androidScheme": "https",
+    "iosScheme": "capacitor"
+  }
+}

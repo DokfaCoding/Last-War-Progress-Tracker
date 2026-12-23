@@ -1,0 +1,14 @@
+{
+  "index.html": "ef9b69abc95b296701c568a2c8c5df8a3b0bfe8f5d2ee20ea35c803d9f515383",
+  "app-icon-192.png": "4a3432b56eb86bb9825e0d6a3dd8c1ace48def9d639a6b5c014ed6ace0d56b9a",
+  "i18n.js": "ad9b2fba38644e2723db67605ff2ca18ebb954986582eba07678a14ef300bc4f",
+  "section-guides.js": "12edd23bc76f1e734b415d170cc0ed9ce07a3dd7f7ef981d619e198453d08735",
+  "portraits.js": "159bc784e37ed5b4cff7ccc4fb526d251811787aaabcaa8ddb4c0ebac48118b9",
+  "wall-scan.js": "16b353f6a947843dd3681a0005dbbec2d78f49c5ccf74831636360a80a098a53",
+  "strategy.js": "84970f85be0a7bceefaf40e0e04247277901e7d6bca182e66e62931a63c14772",
+  "inventory.js": "bbb5df15b898a9581b210bea76078f771882b4ffa707b22487169dae9dd3eb8b",
+  "drone-data.js": "24900b075797add1c7510b26ee0ada2d4d49d2ad4d8e93ecb226ef665f5b7bbd",
+  "drone.js": "b1c64b035fc5667300fc9cb83f0218fe4bd7328ebfcd37bf1c1cc0ee7edd7bd2",
+  "drone-ocr.js": "29d0f5dfd7bc455eb7534b7d0b620e2a509f3faa4b6ee5e7a90c8814608388b0",
+  "drone-ui.js": "662f23f4dde656b26aa713081dc7b630f54661bd7ddec4cb4d61a8e859febd4f"
+}
