@@ -19,10 +19,10 @@ async function fetchEvent(handlers,url,mode='cors',method='GET'){let promise;han
 (async()=>{
  const handlers=worker(script);await lifecycle(handlers,'install');await lifecycle(handlers,'activate');
  assert.equal(claims,1);
- const name=(await caches.keys())[0];assert(name.includes('1.16.1'));
- const required=[...html.matchAll(/<script src="([^"]+)"/g)].map(m=>m[1]);assert.equal(required.length,10);
+ const name=(await caches.keys())[0];assert(name.includes('1.16.1-web-rc1'));
+ const required=[...html.matchAll(/<script src="([^"]+)"/g)].map(m=>m[1]);assert.equal(required.length,11);
  for(const path of required)assert(stored.get(name).has(root+path),path);
- assert.equal(stored.get(name).size,18);
+ assert.equal(stored.get(name).size,19);
  network=false;const before=fetchCalls;
  assert.equal(await (await fetchEvent(handlers,root,'navigate')).text(),html);
  assert.equal(await (await fetchEvent(handlers,root+'index.html?from=home','navigate')).text(),html);
@@ -32,9 +32,9 @@ async function fetchEvent(handlers,url,mode='cors',method='GET'){let promise;han
  assert.equal(await fetchEvent(handlers,root+'index.html','cors','POST'),undefined);
  assert.equal(await fetchEvent(handlers,root+'unrelated.html','navigate'),undefined);
  // Failed successor install keeps current cache and does not activate.
- network=true;failedPath='offline.js';const next=worker(script.replace('1.16.1";','1.16.2";'));
+ network=true;failedPath='offline.js';const next=worker(script.replace('1.16.1-web-rc1";','1.16.2";'));
  await assert.rejects(lifecycle(next,'install'));assert.deepEqual(await caches.keys(),[name]);
  // An incomplete cache or mismatched release never becomes usable.
  failedPath='';await assert.rejects(lifecycle(next,'install'));assert.deepEqual(await caches.keys(),[name]);
- console.log('PASS 18 preloaded files, all scripts, offline navigation and scripts, API/POST excluded, failed update preserves previous shell.');
+ console.log('PASS 19 preloaded files, all scripts, offline navigation and scripts, API/POST excluded, failed update preserves previous shell.');
 })().catch(err=>{console.error(err);process.exit(1)});
