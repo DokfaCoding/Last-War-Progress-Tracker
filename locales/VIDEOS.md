@@ -1,6 +1,6 @@
 # Relevé des vidéos du jeu
 
-Chaque cellule renseignée est une lecture confirmée à l’écran. Le repère **NN@secondes** désigne le fichier **10000945NN.mp4** et le temps de présentation de l’image clé en secondes depuis le début du fichier. Les sauts de ligne sont réunis.
+Dans le tableau des vidéos, chaque cellule renseignée est une lecture confirmée à l’écran. Le repère **NN@secondes** désigne le fichier **10000945NN.mp4** et le temps de présentation de l’image clé en secondes depuis le début du fichier. Les sauts de ligne sont réunis.
 
 Échantillonnage des 710 images clés des neuf vidéos, avec agrandissement ciblé. « — » indique une preuve absente des images examinées, sans exclure un passage entre deux images. Les noms de menus au singulier peuvent rester au pluriel dans une phrase explicative.
 
@@ -41,25 +41,17 @@ Chaque cellule renseignée est une lecture confirmée à l’écran. Le repère 
 
 - **Promotion.** Christopher confirme « Promotion de héros » en français. Les quatre descriptions du badge citent le nom de l’événement. Le titre de l’objet est distinct. « Promotion UR » reste la formulation de l’application pour le changement SSR → UR. Le texte long du badge est traduit dans les dictionnaires, sans créer d’écran ni attendre le retour de l’événement.
 - **Étoiles et défense.** « Sous-palier » est une description de Dokfa. La case est vérifiée dans les cinq langues. « Défense » sert aussi de rôle de héros avec Attaque et Soutien. Aucun autre menu du mur à rechercher.
-- **Équipement.** Christopher confirme légendaire = UR et mythique = MR. L’onglet s’appelle simplement Honneur. Les noms des objets sont repris là où ils sont visibles. Les phrases de conseil peuvent décrire les raretés.
+- **Équipement.** Christopher confirme légendaire = UR et mythique = MR. L’onglet s’appelle simplement Honneur. La capture 5 du 23 décembre complète la boutique en PT-BR. Les phrases de conseil peuvent décrire les raretés.
 - **VS.** Christopher confirme que le premier profil (+100 %) correspond à Expert en duel. Le I est un repère du Tracker, absent du titre affiché. Le deuxième profil reste Maître du Duel II (+150 % cumulé dans le Tracker). Les deux sélecteurs utilisent les mêmes textes. Aucune modification du barème.
 - **XP.** Le calculateur d’expérience affiche « Au-delà du niveau 150, recherche Extension de base requise. » lorsque la cible dépasse 150. Il s’agit d’un avertissement sur une recherche, sans rapport avec les décorations. Le nom et la condition n’ont pas été validés par les vidéos. Aucun changement de règle.
 - **Événements.** Les images numérotées du tableau ne prouvent aucune équivalence avec « Code avion ». Les passages observés montrent Code 39 ou la recherche technologique. Les récompenses aux paliers de 2 et 3 milliards restent une mention du Tracker, de priorité secondaire.
 - **Arène.** Les quatre intitulés du tableau sont vérifiés. Aucun enregistrement anglais n’a été utilisé.
 
-## Anomalie fonctionnelle à traiter séparément
+## Compléments du 23 décembre
 
-Christopher confirme que la frise s’arrête à As d’Élite. Dans index.html, gorillaBondName comporte un douzième nom et gorillaBondPicker génère 12 groupes. Les valeurs 111 à 120 affichent donc Ultimate Overlord I à X. Dans inventory.js, overlordBondCap peut atteindre 120 dès que les trois entraînements sont à 600, et les estimations de marche acceptent ces valeurs. Le calculateur et la validation de saisie les admettent aussi. Aucun changement de plafond, de données existantes ou de calcul dans ce correctif de texte.
+Les dix captures ont été vérifiées et transcrites par le coordinateur. Les numéros suivent l’ordre d’envoi. Les tirets du tableau vidéo décrivent uniquement les vidéos. Les captures complètent les preuves pour les quatre langues. Aucune nouvelle capture demandée.
 
-## Preuves encore manquantes
-
-Seul écran à demander maintenant : **Zone interdite**, avec le titre du mode visible. La Zone d’armement ne permet pas de le vérifier.
-
-| Langue | Écran demandé | Lacune facultative si une image existe déjà |
-|---|---|---|
-| ES | Zone interdite | Fiche de la décoration au bas de la galerie. « Dios del juicio » reste descriptif. |
-| PT-BR | Zone interdite | Onglet Honneur de la boutique, en haut pour les deux plans et plus bas pour la céramique. La seconde lecture du fichier 89 à trois images par seconde ne montre pas cet onglet. Les noms restent descriptifs. |
-| IT | Zone interdite | Aucune. La fenêtre d’affinité porte « Bond Rating ». |
-| DE | Zone interdite | Aucune. |
-
-Pas de capture supplémentaire à demander pour la promotion, les sous-paliers, la défense, la fin de la frise, les équivalences de rareté, la recherche d’XP, le Code avion, l’arène ou les deux technologies.
+- **Menu** : nom court de la zone. **Mini-guide** : titre de l’écran d’entraînement. Les notions de boss déjà vaincu, de simulation et de prévision restent des descriptions du Tracker. Les commandes du jeu ne sont pas ajoutées à l’application.
+- **Boutique** : capture 5, plans UR et MR, céramique et onglet Honra. Voir le [glossaire](TERMINOLOGIE.md) pour le détail.
+- **Décoration** : capture 8, DIOS DEL JUICIO. L’aide espagnole et le réglage reprennent ce nom avec la casse de l’interface.
+- **Suzerain** : Christopher a observé As d’Élite IV et V et des entraînements à 800. Le plafond reste non vérifié. La recherche est close à sa demande. Aucun changement des rangs, des barèmes ou des données.
