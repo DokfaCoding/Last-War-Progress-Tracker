@@ -10,6 +10,10 @@ function boot(languages=["fr-FR"]){
   return vm.runInNewContext(source+"\n;({translations,tr,setLanguage,locale,detectLanguage,language,languageMode,additionalLabels})",context);
 }
 const app=boot();
+const invariantLabels=["UR","SSR","SR","Ultimate Overlord","lastwargame.online"];
+assert.equal(app.translations.en["Escouade"],"Squad");
+assert.ok(Object.keys(app.additionalLabels).length>=637);
+for(const key of invariantLabels)assert.ok(app.additionalLabels[key].every(v=>v===key));
 const keys=Object.keys(app.translations.fr);
 const signature=s=>s.match(/\d+|<[^>]+>|\{[^}]+\}|\bEW\b/g)||[];
 for(const code of Object.keys(locales)){

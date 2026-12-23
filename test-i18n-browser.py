@@ -29,11 +29,26 @@ def nav(tab):
  assert t.inner_text('#view').strip()
 def snapshot():
  return t.evaluate('Object.fromEntries(Object.entries(localStorage).filter(([k])=>k!=="rain.hero.language.v1"))')
+# Observe keys without supplying any translations, including when the OCR panel opens.
+def observe():
+ t.evaluate("""() => {
+   const original=tr;
+   window.fallbacks=new Set();
+   tr=key=>{
+     if(typeof key==='string' && !Object.hasOwn(translations[language],key)) fallbacks.add(key);
+     return original(key);
+   };
+   render();
+ }""")
+def report():
+ if t.evaluate("language") not in ('fr','en'):
+  missing=t.evaluate("Array.from(fallbacks)")
+  assert not missing,missing
 for l in codes:
- pick(l);t.reload()
+ pick(l);t.reload();observe()
  assert t.evaluate('language')==l
  assert t.inner_text('#setupGuest')==t.evaluate('tr("Continuer en invité")')
- t.click('#setupGuest');t.fill('#setupServer','1033');assert t.input_value('#setupServer')=='1033';t.reload()
+ t.click('#setupGuest');t.fill('#setupServer','1033');assert t.input_value('#setupServer')=='1033';report();t.reload()
 t.click('#setupGuest');t.click('#setupSkip')
 if t.query_selector('#setupHome'):t.click('#setupHome')
 old=snapshot()
@@ -47,7 +62,7 @@ for l in codes:
   assert calc()==base
  print(l,'transitions')
 for l in codes:
- pick(l)
+ pick(l);observe()
  old=snapshot()
  for tab in t.evaluate('Object.keys(navLabels)'):
   nav(tab)
@@ -59,7 +74,7 @@ for l in codes:
  assert t.evaluate('tr("Importer les données d’escouade")') in t.inner_text('#view')
  t.click('#wallStart')
  assert t.evaluate('tr("Préparer la capture")') in t.inner_text('#view')
- t.reload();nav('rules')
+ report();t.reload();nav('rules')
  with t.expect_download() as dl:t.locator('#export').evaluate('e=>e.click()')
  data=dl.value.path().read_bytes()
  assert json.loads(data)==t.evaluate('JSON.parse(JSON.stringify(state))')
