@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="fr"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'unsafe-inline'; connect-src http://127.0.0.1:54321; base-uri 'none'; form-action 'none'">
+<title>Tracker · Profils de test</title>
+<style>
+*{box-sizing:border-box}body{background:#101d2a;color:#eff6ff;margin:0;font:16px/1.5 system-ui}
+main{max-width:430px;padding:22px;margin:auto}h1,h2{margin:12px 0;font-size:1.5rem}
+aside,small{color:#acd4e8}section{border:1px solid #43576b;border-radius:16px;padding:16px;background:#192d40;margin:16px 0}
+button,input{font:inherit;width:100%;padding:10px;border:1px solid #7896ae;border-radius:9px;margin:5px 0 10px;background:#102133;color:inherit}
+button{background:#274766;cursor:pointer;min-height:46px}button.primary{background:#80dbc8;color:#092735;font-weight:bold}
+button:disabled{opacity:.5}output{display:block;color:#ffdc8e}input[type=checkbox]{width:auto}label{display:block}
+</style>
+<main><aside>LABORATOIRE LOCAL · Données fictives</aside>
+<h1>Ma progression</h1>
+<output id="status" aria-live="polite">Accès réservé au test local.</output>
+<section id="entry" hidden>
+<button id="guest" class="primary">Continuer en invité</button>
+<small>Sur cet appareil uniquement. Aucun compte requis.</small>
+<h2>Par e-mail</h2>
+<label>Adresse de test<input id="email" type="email" autocomplete="off" placeholder="nom@example.com"></label>
+<label>Mot de passe fictif<input type="password" id="password" autocomplete="off"></label>
+<button id="login" class="primary">Se connecter</button>
+<button id="signup">Créer un compte de test</button>
+<button id="resume">Saisir un code de confirmation</button>
+<button id="recover">Mot de passe oublié</button>
+<button id="google">Google · simulation locale</button>
+</section>
+<section id="verify" hidden>
+<h2 id="purpose"></h2>
+<label>Code reçu dans Mailpit<input id="code" inputmode="numeric" maxlength="6" autocomplete="off"></label>
+<label id="newLabel">Nouveau mot de passe<input type="password" id="newPassword" autocomplete="off"></label>
+<button id="confirm" class="primary">Valider le code</button><button id="cancel">Retour</button>
+</section>
+<section id="profile" hidden>
+<h2 id="title"></h2>
+<div id="empty" hidden>
+<p>Aucune sauvegarde sur ce compte. Créer un profil vide ou copier une fois le profil invité de cet appareil ? L’original restera local.</p>
+<button id="blank">Créer un profil vide</button>
+<button id="backup">Exporter l’invité en JSON</button>
+<label><input id="consent" type="checkbox"> J’ai vérifié la sauvegarde et je souhaite copier le profil invité.</label>
+<button id="copy" disabled>Copier vers ce compte vide</button>
+</div>
+<div id="editor" hidden>
+<label>Médailles de test<input type="number" min="0" step="1" id="stock"></label>
+<button id="save" class="primary">Enregistrer</button>
+<button id="sync">Synchroniser</button>
+<button id="export">Exporter la copie locale</button>
+<div id="conflict" hidden><h2>Deux versions à conserver</h2><p id="difference"></p>
+<p>Écriture suspendue. Exporte les deux versions avant toute décision.</p>
+<button id="remote">Exporter la copie distante</button></div>
+</div>
+<button id="logout">Quitter le profil</button>
+</section></main><script type="module" src="./app.mjs"></script></html>

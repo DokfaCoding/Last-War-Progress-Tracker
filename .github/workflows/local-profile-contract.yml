@@ -9,7 +9,7 @@ jobs:
   local:
     if: github.repository == 'DokfaCoding/Last-War-Progress-Tracker'
     runs-on: ubuntu-24.04
-    timeout-minutes: 18
+    timeout-minutes: 23
     env:
       DO_NOT_TRACK: '1'
     steps:
@@ -40,6 +40,23 @@ jobs:
         run: |
           cd "$RUNNER_TEMP/sandbox"
           ../supabase status -o env --override-name auth.anon_key=LOCAL_ANON 2>/dev/null | node "$GITHUB_WORKSPACE/experiments/profile-sync/local.mjs"
+      - name: Recreate isolated stack with email confirmations and Mailpit only
+        timeout-minutes: 6
+        run: |
+          set -eu
+          cd "$RUNNER_TEMP/sandbox"
+          ../supabase stop --no-backup >/dev/null 2>&1
+          python3 "$GITHUB_WORKSPACE/experiments/profile-sync/configure_mail.py"
+          ../supabase start -x realtime,storage-api,imgproxy,studio,postgres-meta,edge-runtime,logflare,vector,supavisor >/dev/null 2>&1
+      - name: Browser signup, reset and two-device conflict
+        timeout-minutes: 5
+        run: |
+          set -eu
+          cd "$RUNNER_TEMP/sandbox"
+          python3 -m venv ../browser-env
+          ../browser-env/bin/pip install --no-cache-dir -q playwright==1.51.0 greenlet==3.1.1 pyee==12.1.1 typing-extensions==4.13.2
+          export CHROMIUM_PATH="$(command -v google-chrome)"
+          ../supabase status -o env --override-name auth.anon_key=LOCAL_ANON 2>/dev/null | ../browser-env/bin/python "$GITHUB_WORKSPACE/experiments/profile-sync/lab_test.py"
       - name: Discard ephemeral database
         if: always()
         run: |
