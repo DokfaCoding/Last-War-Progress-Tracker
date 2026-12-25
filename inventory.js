@@ -7,6 +7,9 @@ Object.assign(templates,Object.fromEntries(Object.entries({"component1":"aabaaba
 // Choice Lv3/Lv4: same stock as random chests, distinct OCR variants.
  // Captured tiles and unselected-palette descriptors; never store the shown quantity.
  const choiceVariants=Object.fromEntries(Object.entries({"componentChoice3":["abdabdaab777999ccdabdabdabdabcaabaabaababcabdabd8abdddcbba89bab878878468aa9fd6ec9dcbedda77b7768989adc8eb4c95dca976656468689a96c93863a9a645645279689778a9854576774564437939a3683675566566443783ac","9bc9bcaab777999ccd9bc9bc9bc9bcaabaabaababc9ac9bc6aadddcbba89bab87887848a279fd6ec9dcbedda77b7728a28adc8eb4c95dca97665629b29ba96c93863a9a64564529c39a778a9854576774564439c3ac3683675566566443783ac","9bc9bcaab777999ccd9bc9bc9bc9bca88887987ca99ac9bc6aadbbbaaa9aa9aa99a9948a279edaedbdccdcc978b7828a28adb6db4b85dcba7765629b29bb96b83a73aaa64564529c39a777a9954577774564439c3aca74964555656534b743ac"],"componentChoice4":["caecaebbbaaa889ccccaecaecaecaea9aa9a99a99bcaecaeb8cdddcbba99bab988878849b9aed7ec9dcbedda77b77969a8bdc7db5c94dca97665674886ab96c83963a9a64564584a96a778a9854577874564494aa4c849748555667644849c5d","b9eb9ebbbaaa889cccb9eb9eb9eb9da9aa9a99a99bb9db9ea7cdddcbba99bab98887896c84bed7ec9dcbedda77b7794c94bdc7db5c94dca976656a5da5db96c83963a9a645645b5da5c778a98545778745644b5db5d849748555667644849c5e","b9eb9ebbbaaa889cccb9eb9eb9eb9da88887987ca9b9db9ea7cdbbbaaa9aa9aa99a9996c84bedaedbdccdcc978b7894c94bdb6db4b85dcba77656a5da5db96b83a73aaa645645b5da5c777a99545777745644b5db5da74964555656534b74c5e"]}).map(([k,vs])=>[k,vs.map(v=>Array.from(v,x=>parseInt(x,16)))]));
+ // Regular Lv5, alternate rendering. Compare both references as one candidate
+ // so the runner-up margin still measures a different chest. No quantity stored.
+ const regular5Alt=Array.from("eb9eb9baa545a98cbaeb9eb9eb9eb9ba9ba8ba9cbaeb9eb9c83ec6ec7dc7dc7ca7dbba63c74876b95ca6ec5cbc99cc73d84a85ec798966866c87ae94e94864ea3b8355665b65ae93d9376544475454665a658e94fa3a73545655545868964fa3",x=>parseInt(x,16));
  const stockAlias={componentChoice3:"component3",componentChoice4:"component4"};
 const materials=["mat0","mat1","mat2","mat3"];
 function parse(raw){
@@ -36,7 +39,7 @@ function locate(p,w,h){
  let gold=null;
  for(let y=Math.floor(h*.31);y+100<Math.floor(h*.70);y+=2){const z=score(feature(p,w,53,y,100/134),templates.gearGold);if(z<.8&&(!gold||z<gold.score))gold={k:"gearGold",x:53,y,score:z,stats:true}}
  if(gold)return [gold];
- const grid=[...Object.entries(templates).filter(([k])=>k!=="gearGold").map(([k,t])=>[k,[t]]),...Object.entries(choiceVariants)],found=[];
+ const grid=[...Object.entries(templates).filter(([k])=>k!=="gearGold").map(([k,t])=>[k,k==="component5"?[t,regular5Alt]:[t]]),...Object.entries(choiceVariants)],found=[];
  for(const x of [38,198,359,519]){
  const candidates=[];
  for(let y=Math.floor(h*.13);y+136<Math.min(h,Math.ceil(h*.73));y+=2){

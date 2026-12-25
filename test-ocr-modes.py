@@ -29,6 +29,7 @@ with sync_playwright() as p:
     icons,stars=[json.loads(line.split('=',1)[1].strip().rstrip(';'))
                  for line in Path('drone-ocr.js').read_text().splitlines()
                  if line.startswith(('const chipData=','const overviewStarData='))]
+    regular5=re.search(r'regular5Alt=Array.from\("([0-9a-f]{192})"',Path('inventory.js').read_text())[1]
     def tile(name):
         return re.search('"'+name+'":"([0-9a-f]+)"',Path('inventory.js').read_text())[1]
     ctx=browser.new_context(locale='fr-FR',viewport={'width':375,'height':760},is_mobile=True,has_touch=True)
@@ -76,12 +77,12 @@ with sync_playwright() as p:
                   const c=document.createElement('canvas'),g=c.getContext('2d');
                   c.width=691;c.height=1536;g.fillStyle='#222';g.fillRect(0,0,691,1536);
                   if(mode==='inventory')tiles.forEach((s,k)=>{
-                    const x=[38,198][k],y=300;
+                    const x=[38,198,359,519][k],y=k>=2?301:300;
                     for(let i=0;i<64;i++){
                       g.fillStyle='#'+s.slice(i*3,i*3+3);
                       g.fillRect(x+Math.round(8+(i%8+.5)*118/8)-4,y+Math.round(7+(Math.floor(i/8)+.5)*94/8)-4,9,9)
                     }
-                    g.fillStyle='white';g.font='bold 25px Arial';g.fillText('123',x+70,y+126)
+                    g.fillStyle='white';g.font='bold 25px Arial';g.fillText(['123','123','5','7'][k],x+70,y+126)
                   });
                   if(mode==='components')for(const [x,y] of [[118,293],[466,293],[17,490],[562,490]]){
                     g.strokeStyle='#92b2ef';g.lineWidth=3;g.strokeRect(x,y,110,112);
@@ -97,7 +98,7 @@ with sync_playwright() as p:
                     }
                   }
                   return c.toDataURL().split(',')[1]
-                }""",[mode,[tile('medals'),tile('component1')],icons,stars])
+                }""",[mode,[tile('medals'),tile('component1'),regular5,tile('componentChoice5')],icons,stars])
                 field,busy,draft,cancel={
                   'inventory':('invFile','invBusy','Object.entries(invRows).map(([k,r])=>[k,r.raw])','invCancel'),
                   'components':('droneComponentOCR','droneOcrBusy','droneComponentDraft','droneReadingCancel'),
@@ -122,7 +123,7 @@ with sync_playwright() as p:
             if mode!='chips':
                 assert {'tesseract.min.js','worker.min.js','eng.traineddata.gz'}<=set(responses)
                 assert any(u.endswith('.wasm.js') for u in responses)
-            if mode=='inventory':assert dict(value)=={'medals':'123','component1':'123'}
+            if mode=='inventory':assert dict(value)=={'medals':'123','component1':'123','component5':'5','componentChoice5':'7'}
             if mode=='chips':assert value==[5,5] and not responses
             if mode=='components':assert sum(r['level']==6 for r in value['rows'].values())==4
             if mode=='wall':
@@ -166,7 +167,8 @@ with sync_playwright() as p:
     t.click('#invStart')
     t.set_input_files('#invFile',inventory_file)
     t.wait_for_function('!invBusy && !!invRows.medals')
-    t.locator('[data-inv-use=component1]').uncheck()
+    for k in ['component1','component5','componentChoice5']:
+        t.locator('[data-inv-use='+k+']').uncheck()
     t.fill('[data-inv-raw=medals]','123')
     t.locator('[data-inv-use=medals]').check()
     assert t.evaluate(key)==before
