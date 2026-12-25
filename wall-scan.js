@@ -69,7 +69,7 @@ function gradeEvidence(c,x=0,y=0){
  return {grade:red?5:grade,stars:red?redFull:null,ew,red}
 }
 let ocrPromise=null;
-async function ocrWorker(){if(!ocrPromise)ocrPromise=(async()=>{if(!window.Tesseract)await new Promise((ok,no)=>{const s=document.createElement("script");s.src="https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js";s.onload=ok;s.onerror=no;document.head.appendChild(s)});const worker=await window.Tesseract.createWorker("eng",1,{logger:()=>{}});await worker.setParameters({tessedit_char_whitelist:"0123456789",tessedit_pageseg_mode:7});return worker})().catch(e=>{ocrPromise=null;throw e});return ocrPromise}
+async function ocrWorker(){if(!ocrPromise)ocrPromise=(async()=>{const worker=await createLocalOCRWorker();await worker.setParameters({tessedit_char_whitelist:"0123456789",tessedit_pageseg_mode:7});return worker})().catch(e=>{ocrPromise=null;throw e});return ocrPromise}
 // Compare complete-label and digits-only OCR passes: confidence alone is
 // unreliable for the outlined in-game font.
 const levelPasses=[
