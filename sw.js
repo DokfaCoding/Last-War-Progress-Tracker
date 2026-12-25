@@ -1,7 +1,7 @@
 "use strict";
 // Bump RELEASE and update REQUIRED when publishing any new application version.
 // Keep a single coherent offline version; do not activate an update while old tabs are open.
-const RELEASE = "1.16.3";
+const RELEASE = "1.16.4";
 const SCOPE = self.registration.scope;
 const PREFIX = "lwpt-shell:" + SCOPE + ":";
 const CACHE = PREFIX + RELEASE;
@@ -18,7 +18,7 @@ const REQUIRED = [
   ...Object.keys(OCR),
   "index.html", "section-guides.js?v=1.16.2",
   "i18n.js?v=1.16.2", "portraits.js?v=1.7.9", "wall-scan.js?v=1.16.3",
-  "strategy.js?v=1.15.12", "inventory.js?v=1.15.11-chest-ocr",
+  "strategy.js?v=1.15.12", "inventory.js?v=1.16.4",
   "drone-data.js?v=1.15.12", "drone.js?v=1.15.12", "drone-ocr.js?v=1.15.14",
   "drone-ui.js?v=1.16.2", "offline.js?v=1.16.2",
   "manifest.webmanifest", "app-icon-192.png", "app-icon-512.png",

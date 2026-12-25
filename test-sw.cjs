@@ -2,7 +2,7 @@ const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/st
 const root='https://example.test/Last-War-Progress-Tracker/';
 const html=fs.readFileSync('index.html','utf8');
 const script=fs.readFileSync('sw.js','utf8');
-assert(html.includes('<small>V1.16.3</small>'));
+assert(html.includes('<small>V1.16.4</small>'));
 for(const file of ['i18n.js','section-guides.js','drone-ui.js','offline.js']){
  const asset=file+'?v=1.16.2';
  assert(html.includes('src="'+asset+'"') && script.includes('"'+asset+'"'),asset);
@@ -24,7 +24,7 @@ async function fetchEvent(handlers,url,mode='cors',method='GET'){let promise;han
 (async()=>{
  const handlers=worker(script);await lifecycle(handlers,'install');await lifecycle(handlers,'activate');
  assert.equal(claims,1);
- const name=(await caches.keys())[0];assert(name.includes('1.16.3'));
+ const name=(await caches.keys())[0];assert(name.includes('1.16.4'));
  const required=[...html.matchAll(/<script src="([^"]+)"/g)].map(m=>m[1]);assert.equal(required.length,11);
  for(const path of required)assert(stored.get(name).has(root+path),path);
  assert.equal(stored.get(name).size,25);
@@ -37,7 +37,7 @@ async function fetchEvent(handlers,url,mode='cors',method='GET'){let promise;han
  assert.equal(await fetchEvent(handlers,root+'index.html','cors','POST'),undefined);
  assert.equal(await fetchEvent(handlers,root+'unrelated.html','navigate'),undefined);
  // Failed successor install keeps current cache and does not activate.
- network=true;failedPath='eng.traineddata.gz';const next=worker(script.replace('1.16.3";','1.16.4";'));
+ network=true;failedPath='eng.traineddata.gz';const next=worker(script.replace('1.16.4";','1.16.5";'));
  await assert.rejects(lifecycle(next,'install'));assert.deepEqual(await caches.keys(),[name]);
  // An incomplete cache or mismatched release never becomes usable.
  failedPath='';await assert.rejects(lifecycle(next,'install'));assert.deepEqual(await caches.keys(),[name]);
