@@ -4,6 +4,9 @@ import os
 assert Path.cwd()==Path(os.environ['RUNNER_TEMP'])/'sandbox'
 config=Path('supabase/config.jsonc')
 s=config.read_text()
+# Two synthetic signups + one recovery, only inside the disposable Mailpit stack.
+assert '"email_sent": 2,' in s
+s=s.replace('"email_sent": 2,','"email_sent": 3,',1)
 email=s.index('"email": {',s.index('"auth": {'))
 i=s.index('"enable_confirmations": false',email)
 assert i<s.index('"sms": {',email)

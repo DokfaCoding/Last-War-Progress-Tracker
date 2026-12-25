@@ -1,4 +1,6 @@
 """Disposable browser lab. --mock never contacts Auth. Otherwise read local CLI status on stdin."""
+from tracker_lab import build
+import tempfile
 import json, os, re, secrets, sys, threading, time
 from functools import partial
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
@@ -10,6 +12,7 @@ mock = sys.argv[1:]==['--mock']
 stage = 'setup'
 url='http://127.0.0.1:4173/lab/'
 email=secrets.token_hex(10)+'@example.com'
+second_email=secrets.token_hex(10)+'@example.com'
 password=secrets.token_hex(18)+'Aa1!'
 replacement=secrets.token_hex(18)+'Bb2!'
 def mark(name):
@@ -20,7 +23,7 @@ def mark(name):
 class Static(SimpleHTTPRequestHandler):
     def log_message(self,*args): pass
 
-def mail(subject):
+def mail(subject,recipient=email):
     if mock:return '123456'
     client=build_opener(ProxyHandler({}))
     def read(path):
@@ -28,7 +31,7 @@ def mail(subject):
             return json.load(f)
     for _ in range(30):
         for item in read('messages')['messages']:
-            if not any(t['Address']==email for t in item['To']):continue
+            if not any(t['Address']==recipient for t in item['To']):continue
             msg=read('message/'+item['ID'])
             body=msg.get('Text','')+' '+msg.get('HTML','')
             match=re.search(subject+r'\s*([0-9]{6})',body)
@@ -44,8 +47,15 @@ def fake(route):
     body=req.post_data_json if req.post_data else {}
     def reply(data,status=200):
         route.fulfill(status=status,json=data,headers={'Access-Control-Allow-Origin':'*'})
+    if path.startswith('auth/v1/token') and body['email']==second_email:
+        return reply({'access_token':'mock2','user':{'id':'different'}})
+    if req.headers.get('authorization')=='Bearer mock2':
+        if path=='auth/v1/user':return reply({'id':'different','email_confirmed_at':True})
+        if path.startswith('rest/v1/'):
+            if req.method!='GET':return reply({},403)
+            return reply([])
     if path.startswith('auth/v1/token'):
-        return reply({'access_token':'mock'} if confirmed and body['password']==current else {},
+        return reply({'access_token':'mock','user':{'id':'device-test'}} if confirmed and body['password']==current else {},
                      200 if confirmed and body['password']==current else 400)
     if path=='auth/v1/verify':
         confirmed=True
@@ -65,7 +75,7 @@ def perform(browser,key):
     calls=[]
     def page():
         c=browser.new_context(viewport={'width':375,'height':760},is_mobile=True,has_touch=True,locale='fr-FR')
-        c.add_init_script("if(location.origin==='http://127.0.0.1:4173')window.localLabKey="+json.dumps(key))
+        c.add_init_script("if(window===top&&location.origin==='http://127.0.0.1:4173')window.localLabKey="+json.dumps(key))
         if mock:c.route('http://127.0.0.1:54321/**',fake)
         c.on('request',lambda r:calls.append(r.method) if '54321/' in r.url else None)
         t=c.new_page()
@@ -80,8 +90,8 @@ def perform(browser,key):
     def status(t,expected):
         t.locator('#status').filter(has_text=expected).wait_for()
         t.locator('body[data-ready=yes]').wait_for(state='attached')
-    def login(t,pw):
-        t.fill('#email',email)
+    def login(t,pw,recipient=email):
+        t.fill('#email',recipient)
         t.fill('#password',pw)
         click(t,'login')
     def save(t,n):
@@ -89,13 +99,59 @@ def perform(browser,key):
         click(t,'save')
     def export(t,id,n):
         with t.expect_download() as d:click(t,id)
-        assert json.loads(d.value.path().read_bytes())['stock']==n
+        value=json.loads(d.value.path().read_bytes())
+        if n is not None:assert value['stock']==n
+        return value
+    def tracker(t):
+        click(t,'tracker')
+        frame=t.frame_locator('#mount iframe')
+        frame.locator('#view').wait_for()
+        return frame
+    def rules(f,server):
+        f.locator('#nav [data-tab=rules]').first.evaluate('el=>el.click()')
+        f.locator('#playerServer').fill(str(server))
+        f.locator('#playerServer').press('Tab')
+    def snapshot(t):
+        return t.evaluate("document.querySelector('iframe').contentWindow.labSnapshot()")
+    def setpack(t,f):
+        pack=t.evaluate('''()=>{
+          const c=document.createElement('canvas');c.width=c.height=8;
+          c.getContext('2d').fillRect(0,0,8,8);
+          const ids=document.querySelector('iframe').contentWindow.labIds();
+          return {format:'last-war-portrait-pack',version:1,portraits:Object.fromEntries(ids.map(k=>[k,c.toDataURL('image/webp')]))}
+        }''')
+        f.locator('#portraitFile').set_input_files(dict(name='sample.json',mimeType='application/json',buffer=json.dumps(pack).encode()))
+        t.locator('body').evaluate("async()=>{for(let n=0;n<40&&!labStore.getItem('rain.hero.portraits.v1');n++)await new Promise(r=>setTimeout(r,50))}")
+        assert t.evaluate("!!labStore.getItem('rain.hero.portraits.v1')")
     mark('guest and simulated Google')
     t=page()
     click(t,'google')
     status(t,'Simulation Google')
     click(t,'guest')
-    save(t,71)
+    mark('Tracker guest setup, inventory, history and local preferences')
+    t.evaluate('navigator.serviceWorker.ready.then(()=>true)')
+    t.reload()
+    click(t,'guest')
+    f=tracker(t)
+    f.locator('#setupGuest').click()
+    f.locator('#setupSkip').click()
+    if f.locator('#setupHome').count():f.locator('#setupHome').click()
+    rules(f,1033)
+    f.locator('#view').evaluate("""()=> {
+      state.stock=71;
+      state.powerHistory=powerApplyPlan([],{date:'2025-01-02',values:[11111111,22222222]},'manual');
+      invCommit({component5:{min:5,max:5,raw:'5',approx:false}},'2025-01-02T10:00:00.000Z');
+      setLanguage('de');labStore.setItem('lwpt-appearance-v1','premium');
+    }""")
+    setpack(t,f)
+    seed=snapshot(t)
+    assert seed['server']==1033 and seed['heroes'] and seed['squads'] and len(seed['powerHistory'])==2
+    assert seed['resources']['shared']['component5']['stock']==5
+    click(t,'accept')
+    local=export(t,'extras',None)
+    assert local['rain.hero.language.v1']=='de' and local['lwpt-appearance-v1']=='premium'
+    assert 'rain.hero.portraits.v1' in local
+    assert export(t,'export',71)==seed
     click(t,'logout')
     assert not calls
     mark('signup and confirmation required')
@@ -116,12 +172,23 @@ def perform(browser,key):
     login(t,password)
     status(t,'Compte vide')
     assert t.is_disabled('#copy')
-    export(t,'backup',71)
+    assert export(t,'backup',71)==seed
     assert t.is_disabled('#copy')
     t.check('#consent')
     click(t,'copy')
     status(t,'Synchronisé')
     assert t.input_value('#stock')=='71'
+    assert export(t,'extras',None)=={}
+    mark('Tracker account editing and local-only custom portrait')
+    f=tracker(t)
+    rules(f,1034)
+    setpack(t,f)
+    seed=snapshot(t)
+    assert seed['server']==1034 and seed['powerHistory']
+    click(t,'accept')
+    status(t,'Synchronisé')
+    assert export(t,'export',71)==seed
+    assert 'rain.hero.portraits.v1' in export(t,'extras',None)
     click(t,'logout')
     assert not t.is_visible('#profile') and not t.input_value('#stock')
     mark('recover and reject former password')
@@ -137,6 +204,13 @@ def perform(browser,key):
     assert not t.is_visible('#profile')
     login(t,replacement)
     status(t,'Synchronisé')
+    mark('oversize recovery remains local')
+    f=tracker(t)
+    f.locator('#view').evaluate("()=>state.labPadding='x'.repeat(2097153)")
+    click(t,'accept')
+    status(t,'Copie de secours locale')
+    click(t,'discard')
+    assert export(t,'export',71)==seed
     mark('offline reconnect and persisted pending edit')
     t.context.set_offline(True)
     assert not t.evaluate('navigator.onLine')
@@ -148,6 +222,42 @@ def perform(browser,key):
     assert not t.evaluate('navigator.onLine')
     save(t,83)
     status(t,'En attente')
+    mark('offline reload, local resume and offline logout')
+    t.reload()
+    click(t,'resumeLocal')
+    assert t.input_value('#stock')=='83'
+    f=tracker(t)
+    assert snapshot(t)['server']==1034
+    rules(f,1035)
+    seed=snapshot(t)
+    click(t,'accept')
+    status(t,'En attente')
+    click(t,'logout')
+    assert not t.is_visible('#resumeLocal') and not t.is_visible('#profile')
+    t.reload()
+    assert not t.is_visible('#resumeLocal')
+    click(t,'guest')
+    assert t.input_value('#stock')=='71'
+    assert export(t,'extras',None)==local
+    click(t,'logout')
+    mark('another identity after offline logout')
+    count=len(calls)
+    t.context.set_offline(False)
+    t.wait_for_timeout(250)
+    assert len(calls)==count
+    t.fill('#email',second_email)
+    t.fill('#password',password)
+    click(t,'signup')
+    status(t,'Consulte')
+    t.fill('#code',mail('CONFIRM',second_email))
+    click(t,'confirm')
+    status(t,'Adresse confirmée')
+    login(t,password,second_email)
+    status(t,'Compte vide')
+    assert not t.is_visible('#editor') and not t.input_value('#stock')
+    click(t,'rescue')
+    status(t,'Aucun brouillon')
+    click(t,'logout')
     t.close()
     t=t.context.new_page()
     t.context.set_offline(False)
@@ -155,6 +265,9 @@ def perform(browser,key):
     login(t,replacement)
     status(t,'Synchronisé')
     assert t.input_value('#stock')=='83'
+    drafts=export(t,'rescue',None)
+    assert len(drafts)==1 and len(drafts[0]['payload']['labPadding'])==2097153
+    assert 'rain.hero.portraits.v1' in export(t,'extras',None)
     mark('second browser and independent guest')
     other=page()
     click(other,'guest')
@@ -163,17 +276,34 @@ def perform(browser,key):
     login(other,replacement)
     status(other,'Synchronisé')
     assert other.input_value('#stock')=='83' and not other.is_visible('#copy')
+    assert export(other,'export',83)==seed
+    assert export(other,'extras',None)=={}
+    mark('manual transfer of device settings into empty partition')
+    other.set_input_files('#restore',dict(name='appareil.json',mimeType='application/json',buffer=json.dumps(local).encode()))
+    other.locator('#restoreBox').wait_for(state='hidden')
+    other.locator('body[data-ready=yes]').wait_for(state='attached')
+    assert export(other,'extras',None)==local
+    assert export(other,'export',83)==seed
+    f=tracker(other)
+    assert snapshot(other)['powerHistory']==seed['powerHistory']
+    assert snapshot(other)['resources']['shared']['component5']['stock']==5
+    click(other,'discard')
     mark('divergent edits, both exports, logout')
     t.context.set_offline(True)
     assert not t.evaluate('navigator.onLine')
-    save(t,90)
+    f=tracker(t)
+    rules(f,1036)
+    first=snapshot(t)
+    click(t,'accept')
+    status(t,'En attente')
     save(other,95)
     status(other,'Synchronisé')
     t.context.set_offline(False)
     status(t,'Conflit')
     assert t.is_disabled('#save')
-    export(t,'export',90)
-    export(t,'remote',95)
+    assert export(t,'export',83)==first and first['server']==1036
+    assert export(t,'remote',95)==dict(seed,stock=95)
+    assert export(other,'export',95)==dict(seed,stock=95)
     click(t,'logout')
     click(t,'guest')
     assert t.input_value('#stock')=='71'
@@ -186,7 +316,9 @@ try:
     if not mock:
         import base64
         assert json.loads(base64.urlsafe_b64decode(key.split('.')[1]+'==='))['role']=='anon'
-    server=ThreadingHTTPServer(('127.0.0.1',4173),partial(Static,directory=str(Path(__file__).parent.resolve())))
+    workspace=tempfile.TemporaryDirectory()
+    build(Path(workspace.name))
+    server=ThreadingHTTPServer(('127.0.0.1',4173),partial(Static,directory=workspace.name))
     threading.Thread(target=server.serve_forever,daemon=True).start()
     with sync_playwright() as p:
         b=p.chromium.launch(executable_path=os.getenv('CHROMIUM_PATH','/usr/bin/google-chrome'),

@@ -64,6 +64,12 @@ export class ProfileSync {
     const next = {...old,...changes,owner:s.owner,generation:generation+1};
     this.#store.replace(s.owner,generation,next);
   }
+  // Local access is gated by the host. Never construct a verified remote session here.
+  resumeLocal(owner) {
+    this.logout();
+    if(!owner || this.#store.get(owner)?.owner!==owner)fail("locked");
+    this.#session={owner,scope:Symbol(),abort:new AbortController(),ready:true,adapter:null};
+  }
   async connect(adapter) {
     this.logout();
     // First online verification required on every explicit sign-in. No guest promotion.
@@ -145,6 +151,7 @@ export class ProfileSync {
   }
   async #sync(s) {
     const {adapter,abort:{signal}} = s;
+    if(!adapter)fail("reauth-required");
     let owner;
     try { owner = await adapter.verify(signal); }
     catch (error) {

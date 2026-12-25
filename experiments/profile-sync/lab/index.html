@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="fr"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'unsafe-inline'; connect-src http://127.0.0.1:54321; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; frame-src 'self'; worker-src 'self'; script-src 'self'; style-src 'unsafe-inline'; connect-src http://127.0.0.1:54321; base-uri 'none'; form-action 'none'">
 <title>Tracker · Profils de test</title>
 <style>
 *{box-sizing:border-box}body{background:#101d2a;color:#eff6ff;margin:0;font:16px/1.5 system-ui}
@@ -14,6 +14,7 @@ button:disabled{opacity:.5}output{display:block;color:#ffdc8e}input[type=checkbo
 <h1>Ma progression</h1>
 <output id="status" aria-live="polite">Accès réservé au test local.</output>
 <section id="entry" hidden>
+<button id="resumeLocal" hidden>Reprendre la session locale de cet onglet</button>
 <button id="guest" class="primary">Continuer en invité</button>
 <small>Sur cet appareil uniquement. Aucun compte requis.</small>
 <h2>Par e-mail</h2>
@@ -41,6 +42,10 @@ button:disabled{opacity:.5}output{display:block;color:#ffdc8e}input[type=checkbo
 <button id="copy" disabled>Copier vers ce compte vide</button>
 </div>
 <div id="editor" hidden>
+<button id="tracker">Ouvrir le Tracker</button>
+<button id="extras">Exporter les préférences et portraits locaux</button>
+<label id="restoreBox" hidden>Charger une copie locale sur cet appareil vierge<input type="file" id="restore" accept=".json"></label>
+<small>Les portraits et préférences restent sur cet appareil. Le JSON du jeu reste séparé.</small>
 <label>Médailles de test<input type="number" min="0" step="1" id="stock"></label>
 <button id="save" class="primary">Enregistrer</button>
 <button id="sync">Synchroniser</button>
@@ -49,5 +54,13 @@ button:disabled{opacity:.5}output{display:block;color:#ffdc8e}input[type=checkbo
 <p>Écriture suspendue. Exporte les deux versions avant toute décision.</p>
 <button id="remote">Exporter la copie distante</button></div>
 </div>
+<button id="rescue">Exporter les brouillons hors limite de ce profil</button>
 <button id="logout">Quitter le profil</button>
+</section>
+<section id="work" hidden>
+<p>Modifications en brouillon. Vérifie et enregistre avant de quitter.</p>
+<div id="mount"></div>
+<button id="draft">Exporter ce brouillon et ses éléments locaux</button>
+<button class="primary" id="accept">Enregistrer ce profil complet</button>
+<button id="discard">Annuler les modifications</button>
 </section></main><script type="module" src="./app.mjs"></script></html>
