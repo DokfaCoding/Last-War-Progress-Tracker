@@ -36,7 +36,7 @@ jobs:
         run: |
           cd "$RUNNER_TEMP/sandbox"
           ../supabase start -x realtime,storage-api,imgproxy,studio,postgres-meta,edge-runtime,logflare,vector,supavisor >/dev/null 2>&1
-      - name: Diagnose isolated REST permissions and exercise loopback services
+      - name: Verify mandatory revision checks and isolation on loopback
         run: |
           cd "$RUNNER_TEMP/sandbox"
           ../supabase status -o env --override-name auth.anon_key=LOCAL_ANON 2>/dev/null | node "$GITHUB_WORKSPACE/experiments/profile-sync/local.mjs"

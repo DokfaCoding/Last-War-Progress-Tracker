@@ -30,6 +30,9 @@ try {
   async function account(){
     const credentials={email:randomUUID()+'@example.com',password:randomUUID()+'Aa1!'};
     assert((await request('auth/v1/signup',key,'POST',credentials)).ok);
+    return signIn(credentials);
+  }
+  async function signIn(credentials){
     const login=await request('auth/v1/token?grant_type=password',key,'POST',credentials);
     assert(login.ok && login.value.access_token);
     const token=login.value.access_token;
@@ -39,14 +42,17 @@ try {
       return me.value.id;
     };
     const id=await verify();
-    return {token,id,verify};
+    return {token,id,verify,again:()=>signIn(credentials)};
   }
   const a=await account(), b=await account(), anon={token:key};
   assert.notEqual(a.id,b.id);
+  const second=await a.again();
+  assert.equal(second.id,a.id);
+  assert.notEqual(second.token,a.token);
   pass(phase);
-  const rest=(user,method='GET',suffix='',body)=>request('rest/v1/sample_progress?select=user_id,revision::text,payload'+suffix,user.token,method,body);
+  const rest=(user,method='GET',suffix='',body)=>request('rest/v1/sample_progress?select=user_id,revision::text,payload,expected_revision,updated_at'+suffix,user.token,method,body);
   const owner=u=>'&user_id=eq.'+u.id;
-  const rev=n=>'&revision=eq.'+n;
+
   async function rows(...args){
     const r=await rest(...args);
     assert(r.ok && Array.isArray(r.value));
@@ -56,6 +62,7 @@ try {
     const result=await rows(u);
     assert.equal(result.length,1);
     assert.equal(result[0].user_id,u.id);
+    assert.equal(result[0].expected_revision,null);
     return result[0];
   };
   async function denied(label,...args){
@@ -98,7 +105,7 @@ try {
   for(const [direction,u,v] of [['forward',a,b],['reverse',b,a]]){
     for(const method of ['GET','PATCH']){
       phase=direction+' cross '+method;
-      const response=await rest(u,method,owner(v),method==='PATCH'?{payload:data(8)}:undefined);
+      const response=await rest(u,method,owner(v),method==='PATCH'?{payload:data(8),expected_revision:'1'}:undefined);
       // SELECT and UPDATE grants exist. RLS must hide the other row.
       assert.equal(response.status,200);
       assert.deepEqual(response.value,[]);
@@ -111,19 +118,46 @@ try {
     await unchanged(direction);
   }
   pass('anon and owner isolation');
+  // No revision in the URL. A direct request must be checked in the database.
+  const patch=(u,n,payload)=>rest(u,'PATCH',owner(u),{payload,expected_revision:n});
+  async function rejectWrite(label,n,status){
+    phase=label;
+    const original=await read(a);
+    const r=await patch(a,n,data(99));
+    assert.equal(r.status,status);
+    assert.equal(r.value.code,'PT'+status);
+    assert.deepEqual(await read(a),original);
+    pass(label);
+  }
+  await rejectWrite('direct missing',undefined,400);
+  await rejectWrite('explicit null',null,400);
+  await rejectWrite('invalid revision','not-a-number',409);
+  await rejectWrite('false revision',false,409);
+  await rejectWrite('future revision','2',409);
+  await denied('owner cannot delete and recreate',a,'DELETE',owner(a));
+  await unchanged('before race');
   phase='concurrent conditional writes';
-  const update=(u,n,payload)=>rows(u,'PATCH',owner(u)+rev(n),{payload});
-  const race=await Promise.all([update(a,1,data(2)),update(a,1,data(3))]);
+  const update=async(u,n,payload)=>{
+    const r=await patch(u,String(n),payload);
+    if(r.status===409 && r.value.code==='PT409')return [];
+    assert.equal(r.status,200);
+    assert.equal(r.value.length,1);
+    assert.equal(r.value[0].expected_revision,null);
+    return r.value;
+  };
+  const race=await Promise.all([update(a,1,data(2)),update(second,1,data(3))]);
   assert.deepEqual(race.map(r=>r.length).sort(),[0,1]);
   const winner=race.flat()[0];
   assert.equal(winner.revision,'2');
-  assert.deepEqual(await update(a,1,data(0)),[]);
-  assert.deepEqual(await read(a),winner);
+  assert.deepEqual(winner.payload,data(race[0].length?2:3));
+  assert.deepEqual(await read(second),winner);
   pass(phase);
+  await rejectWrite('stale after race','1',409);
+  await rejectWrite('missing after success',undefined,400);
   phase='two devices and conflict exports';
-  const adapter={verify:a.verify,read:()=>read(a),compareAndSet:async(n,p)=>(await update(a,n,p))[0]??null};
+  const adapter=u=>({verify:u.verify,read:()=>read(u),compareAndSet:async(n,p)=>(await update(u,n,p))[0]??null});
   const x=new ProfileSync(new Device()), y=new ProfileSync(new Device());
-  for(const device of [x,y])assert.equal(await device.connect(adapter),'downloaded');
+  for(const [device,user] of [[x,a],[y,second]])assert.equal(await device.connect(adapter(user)),'downloaded');
   x.stage(data(4),x.editTicket());
   y.stage(data(5),y.editTicket());
   assert.equal(await x.onOnline(),'saved');
@@ -140,7 +174,7 @@ try {
   let caseIndex=0;
   for(const bad of [{...boundary,pad:boundary.pad+'x'}, {...data(0),version:2},{version:1},{version:1,heroes:Array(501).fill({})}]){
     phase=['2 MiB plus one','wrong version','missing heroes','501 heroes'][caseIndex++];
-    const r=await rest(b,'PATCH',owner(b)+rev(2),{payload:bad});
+    const r=await patch(b,'2',bad);
     assert.equal(r.value.code,'23514');
   }
   phase='boundary unchanged';
@@ -148,10 +182,11 @@ try {
   phase='500 heroes';
   assert.equal((await update(b,2,{version:1,heroes:Array(500).fill({})}))[0].revision,'3');
   pass('payload and revision boundaries');
-  phase='unconditional update diagnostic';
-  const [blind]=await rows(b,'PATCH',owner(b),{payload:data(6)});
-  assert.equal(blind.revision,'4');
-  console.log('LIMIT owner can omit revision predicate in this fixture');
+  phase='final isolation';
+  assert.equal((await read(a)).revision,'3');
+  assert.deepEqual((await read(a)).payload,data(4));
+  assert.equal((await read(b)).payload.heroes.length,500);
+  pass(phase);
 } catch {
   console.error('FAIL',phase);
   process.exitCode=1;
