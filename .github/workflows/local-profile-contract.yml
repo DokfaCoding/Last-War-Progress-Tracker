@@ -1,0 +1,49 @@
+name: Isolated profile contract
+on:
+  push:
+    branches: [test/isolated-profile-contract]
+    paths: ['.github/workflows/local-profile-contract.yml']
+permissions:
+  contents: read
+jobs:
+  local:
+    if: github.repository == 'DokfaCoding/Last-War-Progress-Tracker'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 18
+    env:
+      DO_NOT_TRACK: '1'
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+          sparse-checkout: experiments/profile-sync
+      - name: Protocol simulations
+        run: node --test experiments/profile-sync/test.mjs
+      - name: Verify CLI and prepare disposable project
+        run: |
+          set -eu
+          cd "$RUNNER_TEMP"
+          curl --fail --silent --show-error --location --max-time 120 https://github.com/supabase/cli/releases/download/v3.8.0/supabase_linux_amd64.tar.gz -o cli.tgz
+          echo '2400039a779e802bd6b347e153162b6bc22e9961d160e3fabe14d032a9dffc96  cli.tgz' | sha256sum -c -
+          tar xzf cli.tgz supabase
+          mkdir sandbox
+          cd sandbox
+          ../supabase init >/dev/null 2>&1
+          mkdir -p supabase/migrations
+          cp "$GITHUB_WORKSPACE/experiments/profile-sync/fixture.sql" supabase/migrations/20260101000000_fixture.sql
+      - name: Start local Auth, Postgres and REST
+        timeout-minutes: 12
+        run: |
+          cd "$RUNNER_TEMP/sandbox"
+          ../supabase start -x realtime,storage-api,imgproxy,studio,postgres-meta,edge-runtime,logflare,vector,supavisor >/dev/null 2>&1
+      - name: Exercise loopback services
+        run: |
+          cd "$RUNNER_TEMP/sandbox"
+          ../supabase status -o env --override-name auth.anon_key=LOCAL_ANON 2>/dev/null | node "$GITHUB_WORKSPACE/experiments/profile-sync/local.mjs"
+      - name: Discard ephemeral database
+        if: always()
+        run: |
+          if [ -d "$RUNNER_TEMP/sandbox/supabase" ]; then
+            cd "$RUNNER_TEMP/sandbox"
+            ../supabase stop --no-backup >/dev/null 2>&1
+          fi
