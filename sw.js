@@ -17,7 +17,7 @@ const OCR = {
 const REQUIRED = [
   ...Object.keys(OCR),
   "index.html", "section-guides.js?v=1.16.2",
-  "i18n.js?v=1.16.2", "portraits.js?v=1.7.9", "wall-scan.js?v=1.8.17",
+  "i18n.js?v=1.16.2", "portraits.js?v=1.7.9", "wall-scan.js?v=1.16.3",
   "strategy.js?v=1.15.12", "inventory.js?v=1.15.11-chest-ocr",
   "drone-data.js?v=1.15.12", "drone.js?v=1.15.12", "drone-ocr.js?v=1.15.14",
   "drone-ui.js?v=1.16.2", "offline.js?v=1.16.2",

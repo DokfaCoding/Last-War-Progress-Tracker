@@ -415,7 +415,7 @@ nav#nav #navExtras>button{border-radius:12px}
 <script src="i18n.js?v=1.16.2"></script>
 <script src="section-guides.js?v=1.16.2"></script>
 <script src="portraits.js?v=1.7.9"></script>
-<script src="wall-scan.js?v=1.8.17"></script>
+<script src="wall-scan.js?v=1.16.3"></script>
 <script src="strategy.js?v=1.15.12"></script><script src="inventory.js?v=1.15.11-chest-ocr"></script>
 <script src="drone-data.js?v=1.15.12"></script>
 <script src="drone.js?v=1.15.12"></script>
@@ -3434,7 +3434,24 @@ function brClean(v){return String(v??"").toLowerCase().normalize("NFD").replace(
 function brName(t){const c=brClean(t);let best="",id="";for(const k of Object.keys(catalog))for(const a of [k,displayName(k),...Object.keys(aliases).filter(x=>aliases[x]===k)]){const n=brClean(a);if(n.length>=3&&c.includes(n)&&n.length>best.length){best=n;id=k}}return id}
 function brNumber(t,a,b){const m=String(t??"").trim().replace(/\s/g,"").match(/^(?:(?:Lv|Niv)\.?)?(\d{1,3})$/i);return m&&brInt(m[1],a,b)!=null?String(Number(m[1])):""}
 function brSkill(t){const x=String(t??"").toUpperCase().replace(/[^A-Z0-9]/g,"");return x==="MAX"?"MAX":brNumber(x,1,40)}
-async function brOCRWorker(){if(!brWorker)brWorker=(async()=>{if(!window.Tesseract)await new Promise((ok,no)=>{const a=document.createElement("script");a.src="https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js";a.onload=ok;a.onerror=no;document.head.appendChild(a)});return window.Tesseract.createWorker("eng",1,{logger:()=>{}})})().catch(e=>{brWorker=null;throw e});return brWorker}
+// Share the pinned runtime, never worker state or mode-specific parameters.
+let ocrRuntime;
+async function createLocalOCRWorker(cancelled){
+ const root=new URL("./assets/ocr/5.1.1/",document.baseURI).href;
+ if(!window.Tesseract){
+  if(!ocrRuntime)ocrRuntime=new Promise((resolve,reject)=>{
+   const script=document.createElement("script");
+   script.src=root+"tesseract.min.js";
+   script.onload=resolve;
+   script.onerror=()=>{script.remove();ocrRuntime=null;reject(Error("OCR runtime"))};
+   document.head.appendChild(script);
+  });
+  await ocrRuntime;
+ }
+ if(cancelled?.())return null;
+ return window.Tesseract.createWorker("eng",1,{workerPath:root+"worker.min.js",workerBlobURL:false,corePath:root,langPath:root,cacheMethod:"none",logger:()=>{}});
+}
+async function brOCRWorker(){if(!brWorker)brWorker=createLocalOCRWorker().catch(e=>{brWorker=null;throw e});return brWorker}
 function brMask(c,light){const ctx=c.getContext("2d"),im=ctx.getImageData(0,0,c.width,c.height);for(let n=0;n<im.data.length;n+=4){const r=im.data[n],g=im.data[n+1],b=im.data[n+2],mn=Math.min(r,g,b),mx=Math.max(r,g,b),dark=light?mn>166&&mx-mn<80:mx<155;im.data[n]=im.data[n+1]=im.data[n+2]=dark?0:255}ctx.putImageData(im,0,0);return c}
 async function brOCR(c,chars){if(brFailed)return null;try{const worker=await brOCRWorker();await worker.setParameters({tessedit_char_whitelist:chars,tessedit_pageseg_mode:7});return (await worker.recognize(c)).data}catch(e){brFailed=true;return null}}
 async function brNameOCR(c,side,y){const t=(await brOCR(brMask(brCrop(c,side==="right"?24:105,y,215,24,3),false),"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789. "))?.text??"";const m=t.match(/(?:Niv|Lv)\.?\s*(\d{1,3})/i);return {id:brName(t),level:m?brNumber(m[1],1,175):""}}
@@ -3990,10 +4007,8 @@ async function powerExtractWall(url,cancelled=()=>false){
   if(!regions.length||regions.length>4){out.info="La capture ne correspond pas au format reconnu. Tu peux saisir les puissances à partir de l’image.";return out}
   out.rows=regions.map((q,i)=>({value:"",team:regions.length>=3?i+1:0,thumb:brCrop(c,20,q.top,300,q.y+q.h-q.top).toDataURL("image/png")}));
   // A separate worker avoids changing parameters of the hero OCR.
-  const ocrRoot=new URL("./assets/ocr/5.1.1/",document.baseURI).href;
-  if(!window.Tesseract)await new Promise((ok,no)=>{const a=document.createElement("script");a.src=ocrRoot+"tesseract.min.js";a.onload=ok;a.onerror=no;document.head.appendChild(a)});
   if(cancelled())return out;
-  worker=await window.Tesseract.createWorker("eng",1,{workerPath:ocrRoot+"worker.min.js",workerBlobURL:false,corePath:ocrRoot,langPath:ocrRoot,cacheMethod:"none",logger:()=>{}});await worker.setParameters({tessedit_char_whitelist:"0123456789,.",tessedit_pageseg_mode:7});
+  worker=await createLocalOCRWorker(cancelled);if(!worker)return out;await worker.setParameters({tessedit_char_whitelist:"0123456789,.",tessedit_pageseg_mode:7});
   for(let i=0;i<regions.length;i++){if(cancelled())break;const q=regions[i],crop=brCrop(c,q.x,q.y,q.w,q.h),ctx=crop.getContext("2d"),im=ctx.getImageData(0,0,crop.width,crop.height);for(let n=0;n<im.data.length;n+=4){const r=im.data[n],g=im.data[n+1],b=im.data[n+2],v=Math.min(r,g,b)>=240&&Math.max(r,g,b)-Math.min(r,g,b)<50?0:255;im.data[n]=im.data[n+1]=im.data[n+2]=v}ctx.putImageData(im,0,0);const big=brCanvas(crop.width*4,crop.height*4),bx=big.getContext("2d");bx.imageSmoothingEnabled=false;bx.drawImage(crop,0,0,big.width,big.height);try{const result=await worker.recognize(big);out.rows[i].value=powerNumber(result.data.text.trim())??""}catch{}}
   out.info=out.rows.every(r=>r.value)?"Vérifie les valeurs proposées avant de les reporter.":"La lecture automatique n’a pas reconnu toutes les puissances ; complète-les à partir de la capture.";
  }catch(e){out.info="La lecture automatique n’a pas reconnu toutes les puissances ; complète-les à partir de la capture."}finally{if(worker)try{await worker.terminate()}catch{}}
