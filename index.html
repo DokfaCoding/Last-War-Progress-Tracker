@@ -1,8 +1,9 @@
 <!doctype html>
 <html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#101c30"><title>Last War Progress Tracker</title><link rel="manifest" href="manifest.webmanifest?v=1.16.5-rc1"><link rel="icon" type="image/png" sizes="192x192" href="app-icon-192.png?v=1.16.5-rc1"><link rel="apple-touch-icon" href="app-icon-192.png?v=1.16.5-rc1"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="application-name" content="Last War Progress Tracker"><meta name="apple-mobile-web-app-title" content="Last War Progress Tracker"><link rel="icon" sizes="32x32" href="app-icon-32.png?v=1.16.5-rc1"><script src="profiles/config.js?v=1.16.5-rc1"></script><script>
 // The experimental account editor must never fall back to guest storage.
-const profileHost=location.origin==='http://127.0.0.1:4173';
-const profileEntry=profileHost && self===top && !!window.trackerProfiles;
+const profileHost=location.origin==='http://127.0.0.1:4173' ||
+  (location.origin==='https://dokfacoding.github.io' && location.pathname==='/Last-War-Progress-Tracker/index.html');
+const profileEntry=self===top && !!window.trackerProfiles;
 if(profileHost && self!==top){
   Object.defineProperty(window,'localStorage',{get(){
     if(!parent.labStore || parent.document.querySelector('#mount iframe')?.contentWindow!==window)

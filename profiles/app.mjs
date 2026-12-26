@@ -1,11 +1,16 @@
 import {ProfileSync,checkPayload} from './engine.mjs';
 const $=id=>document.getElementById(id);
-if(location.origin!=='http://127.0.0.1:4173'||!window.trackerProfiles?.key)throw Error('Local lab only');
-const {api}=window.trackerProfiles;
+if(!window.trackerProfiles?.key)throw Error('Accounts disabled');
+const {api,base,pages,signup,google}=window.trackerProfiles;
+const ns=pages?'lwpt.pages.':'lab.';
+$('labNotice').hidden=pages;
+$('google').hidden=!google;
+$('signup').hidden=$('resume').hidden=!signup;
+$('invite').hidden=pages&&signup;
 
 // Supabase owns the upstream Google state. The app binds the single-use
 // Supabase code to this tab by S256, the fixed return URI and an email digest.
-const googlePath='/profiles/index.html', flowKey='tracker.pkce.v1';
+const googlePath=base+'profiles/index.html', flowKey=pages?'lwpt.pages.pkce.v1':'tracker.pkce.v1';
 const googleMessages={
  fr:['Continuer avec Google','Connexion Google refusée, annulée ou expirée. Vérifiez le compte invité et réessayez.','Retour Google. Ressaisissez la clé publiable et la même adresse invitée.'],
  en:['Continue with Google','Google sign-in declined, cancelled or expired. Check the invited account and retry.','Enter the publishable key and the same invited email again.'],
@@ -21,7 +26,7 @@ const canon=s=>typeof s==='string'?s.trim().toLowerCase():'';
 const fresh=f=>f && Number.isSafeInteger(f.at) && Date.now()>=f.at && Date.now()-f.at<300000;
 // A static host can serve the same document at the directory URL.
 // Never derive redirect_to from that URL. Supabase still gets the exact allowlisted URI.
-const profileDocument=path=>path===googlePath||path==='/profiles/';
+const profileDocument=path=>path===googlePath||path===base+'profiles/';
 let pendingGoogle=null,googleReason='G01';
 const googleFailure=()=>googleText()[1]+' ['+googleReason+']';
 function takeReturn(){
@@ -53,8 +58,9 @@ function takeReturn(){
   }catch{googleReason='G04';return returning}
   return returning;
 }
-const returningGoogle=takeReturn();
+const returningGoogle=google&&takeReturn();
 async function beginGoogle(){
+  if(!google)return;
   const email=canon($('email').value);
   $('password').value='';
   try{
@@ -96,9 +102,10 @@ async function finishGoogle(){
       throw Error();
     googleReason='G14';
     const remote=adapter(access,u.id),read=remote.read;
-    // The owner-only RLS row is mandatory, including on later resync.
+    // In closed mode, Google may only resume an existing profile.
     remote.read=async signal=>{
       const row=await read(signal);
+      if(!row&&pages&&signup)return null;
       if(!row||row.user_id!==u.id)throw Error('identity-changed');
       return row;
     };
@@ -124,14 +131,14 @@ const guestRecord=()=>JSON.parse(localStorage.getItem(progressKey)??'null');
 const guest=()=>checkPayload(guestRecord()??empty());
 let loadedProfile=false;
 let owner='',frame=null,buffer=null,extraWrite;
-const progressKey='rain.hero.progress.v1', resumeKey='lab.tab';
+const progressKey='rain.hero.progress.v1', resumeKey=ns+'tab';
 const extras=()=>mode==='guest'?Object.fromEntries(Object.keys(localStorage).filter(allowed).map(k=>[k,localStorage.getItem(k)])):engine.snapshot()?.local??{};
 const allowed=k=>['rain.hero.language.v1','lwpt-appearance-v1','rain.hero.portraits.v1'].includes(k)||k.startsWith('lwpt.guide.v1.');
 // Append-only recovery copies, never transmitted to the REST adapter.
 async function recovery(draft){
   const partition=mode==='guest'?'guest':'account.'+owner;
   return new Promise((resolve,reject)=>{
-    const opening=indexedDB.open('lab.recovery',1);
+    const opening=indexedDB.open(ns+'recovery',1);
     opening.onerror=()=>reject(Error());
     opening.onupgradeneeded=()=>opening.result.createObjectStore('drafts',{autoIncrement:true}).createIndex('partition','partition');
     opening.onsuccess=()=>{
@@ -149,7 +156,7 @@ function closeFrame(){
   frame=null;buffer=null;delete window.labStore;
 }
 // Local convenience only. A valid pair is never a cloud credential.
-const deviceKey='lab.trusted.v1', activeKey='lab.active.v1';
+const deviceKey=ns+'trusted.v1', activeKey=ns+'active.v1';
 let epoch='';
 function revoke(){
   localStorage.removeItem(deviceKey);
@@ -168,7 +175,7 @@ function available(){
        !/^[0-9a-f-]{36}$/.test(saved.epoch) ||
        raw!==JSON.stringify({id:saved.id,epoch:saved.epoch}) ||
        localStorage.getItem(activeKey)!==saved.epoch ||
-       localStorage.getItem('lab.epoch.'+saved.id)!==saved.epoch)return null;
+       localStorage.getItem(ns+'epoch.'+saved.id)!==saved.epoch)return null;
     return saved;
   }catch{return null}
 }
@@ -177,7 +184,7 @@ function remember(id){
   epoch=crypto.randomUUID();
   localStorage.setItem(activeKey,epoch);
   if($('trust').checked){
-    localStorage.setItem('lab.epoch.'+id,epoch);
+    localStorage.setItem(ns+'epoch.'+id,epoch);
     localStorage.setItem(deviceKey,JSON.stringify({id,epoch}));
   }
   $('trust').checked=false;
@@ -198,7 +205,7 @@ function openTracker(){
   });
   frame=document.createElement('iframe');
   frame.title='Tracker local';
-  frame.style='width:100%;height:68vh;border:0';
+
   frame.src='../index.html';
   $('mount').replaceChildren(frame);
   view('work',panel[20]);
@@ -210,11 +217,11 @@ function working(){
   return {payload,local};
 }
 const store={
-  get(id){return JSON.parse(localStorage.getItem('lab.account.'+id)??'null')},
+  get(id){return JSON.parse(localStorage.getItem(ns+'account.'+id)??'null')},
   replace(id,generation,next){
     if((this.get(id)?.generation??0)!==generation)throw Error();
     if(extraWrite!==undefined)next.local=extraWrite;
-    localStorage.setItem('lab.account.'+id,JSON.stringify(next));
+    localStorage.setItem(ns+'account.'+id,JSON.stringify(next));
   }
 };
 const engine=new ProfileSync(store);
@@ -238,7 +245,7 @@ function home(message='Choisis ton mode de jeu.'){
 }
 async function request(path,method='GET',body,bearer='',signal){
   const response=await fetch(api+path,{method,redirect:'error',cache:'no-store',
-    headers:{apikey:window.trackerProfiles?.key,Authorization:'Bearer '+(bearer||window.trackerProfiles?.key),
+    headers:{apikey:window.trackerProfiles?.key,...(bearer||!pages?{Authorization:'Bearer '+(bearer||window.trackerProfiles.key)}:{}),
       'Content-Type':'application/json',Prefer:'return=representation'},
     body:JSON.stringify(body),signal:signal||AbortSignal.timeout(12000)});
   const raw=await response.text(),data=raw?JSON.parse(raw):null;
@@ -252,7 +259,7 @@ async function request(path,method='GET',body,bearer='',signal){
 }
 const auth=(path,body,bearer)=>request('auth/v1/'+path,'POST',body,bearer);
 function adapter(access,expectedOwner){
-  const table='rest/v1/sample_progress?select=user_id,revision::text,payload';
+  const table='rest/v1/'+(pages?'lwpt_player_progress':'sample_progress')+'?select=user_id,revision::text,payload';
   const one=rows=>{
     if(rows===null||rows.length===0)return null;
     if(!Array.isArray(rows)||rows.length!==1)throw Error();
@@ -262,6 +269,10 @@ function adapter(access,expectedOwner){
     async verify(signal){
       const u=await request('auth/v1/user','GET',undefined,access,signal);
       if(!u.id||u.id!==expectedOwner||u.is_anonymous||!u.email_confirmed_at)throw Error('identity-changed');
+      if(pages){
+        const allowed=await request('rest/v1/rpc/lwpt_profile_access','POST',{},access,signal);
+        if(allowed!==u.id)throw Error('identity-changed');
+      }
       return u.id;
     },
     async read(signal){return one(await request(table,'GET',undefined,access,signal))},
@@ -276,11 +287,11 @@ function render(){
   const signed=mode==='account',record=signed?engine.snapshot():{payload:guest()};
   const conflict=record?.conflict!==undefined;
   $('untrust').hidden=!signed||available()?.id!==owner;
-  if(signed&&!token)$('title').textContent=trustWords[2];
-  $('save').hidden=!signed;
+  $('save').hidden=pages||!signed;
+  $('stock').parentElement.hidden=pages;
   $('stock').readOnly=!signed;
   ticket=signed?engine.editTicket():null;
-  $('title').textContent=signed?'Mon compte de test':'Invité · cet appareil';
+  $('title').textContent=signed&&!token?trustWords[2]:signed?'Mon compte':'Invité · cet appareil';
   $('restoreBox').hidden=!signed||!!conflict||!record||Object.keys(extras()).length>0;
   $('empty').hidden=!!record;
   $('editor').hidden=!record;
@@ -318,12 +329,12 @@ function download(name,value){
 }
 // Draft strings restricted to the isolated authentication flow.
 const labels={
- fr:'Texte provisoire · Le code ne remplace pas le mot de passe.|Créer un compte|Confirmer mon adresse|Mot de passe oublié|Saisir un code de récupération|Accepter une invitation|Code reçu par e-mail|Nouveau mot de passe|Valider le code|Retour|Consulte la boîte de test Mailpit.|Code invalide ou expiré.|Adresse confirmée.|Mot de passe remplacé.|Invitation acceptée.|Se connecter|Adresse e-mail|Mot de passe|Continuer en invité|Google · simulation locale',
- en:'Draft · The code does not replace your password.|Create account|Confirm my email|Forgot password|Enter recovery code|Accept invitation|Email code|New password|Verify code|Back|Check Mailpit.|Invalid or expired code.|Email confirmed.|Password changed.|Invitation accepted.|Sign in|Email|Password|Continue as guest|Google · local simulation',
- es:'Texto provisional · El código no sustituye la contraseña.|Crear cuenta|Confirmar correo|Olvidé mi contraseña|Introducir código de recuperación|Aceptar invitación|Código por correo|Nueva contraseña|Verificar código|Volver|Consulta Mailpit.|Código incorrecto o caducado.|Correo confirmado.|Contraseña cambiada.|Invitación aceptada.|Iniciar sesión|Correo electrónico|Contraseña|Continuar como invitado|Google · simulación local',
- 'pt-BR':'Texto provisório · O código não substitui a senha.|Criar conta|Confirmar e-mail|Esqueci a senha|Inserir código de recuperação|Aceitar convite|Código por e-mail|Nova senha|Verificar código|Voltar|Confira o Mailpit.|Código inválido ou expirado.|E-mail confirmado.|Senha alterada.|Convite aceito.|Entrar|E-mail|Senha|Continuar como convidado|Google · simulação local',
- it:'Testo provvisorio · Il codice non sostituisce la password.|Crea account|Conferma email|Password dimenticata|Inserisci codice di recupero|Accetta invito|Codice via email|Nuova password|Verifica codice|Indietro|Controlla Mailpit.|Codice non valido o scaduto.|Email confermata.|Password cambiata.|Invito accettato.|Accedi|Email|Password|Continua come ospite|Google · simulazione locale',
- de:'Entwurf · Der Code ersetzt das Passwort nicht.|Konto erstellen|E-Mail bestätigen|Passwort vergessen|Wiederherstellungscode eingeben|Einladung annehmen|Code aus der E-Mail|Neues Passwort|Code prüfen|Zurück|Mailpit prüfen.|Code ungültig oder abgelaufen.|E-Mail bestätigt.|Passwort geändert.|Einladung angenommen.|Anmelden|E-Mail|Passwort|Als Gast fortfahren|Google · lokale Simulation'
+ fr:'Le code ne remplace pas le mot de passe.|Créer un compte|Confirmer mon adresse|Mot de passe oublié|Saisir un code de récupération|Accepter une invitation|Code reçu par e-mail|Nouveau mot de passe|Valider le code|Retour|Consulte ta boîte de réception.|Code invalide ou expiré.|Adresse confirmée.|Mot de passe remplacé.|Invitation acceptée.|Se connecter|Adresse e-mail|Mot de passe|Continuer en invité|Google · simulation locale',
+ en:'The code does not replace your password.|Create account|Confirm my email|Forgot password|Enter recovery code|Accept invitation|Email code|New password|Verify code|Back|Check e-mail.|Invalid or expired code.|Email confirmed.|Password changed.|Invitation accepted.|Sign in|Email|Password|Continue as guest|Google · local simulation',
+ es:'El código no sustituye la contraseña.|Crear cuenta|Confirmar correo|Olvidé mi contraseña|Introducir código de recuperación|Aceptar invitación|Código por correo|Nueva contraseña|Verificar código|Volver|Consulta e-mail.|Código incorrecto o caducado.|Correo confirmado.|Contraseña cambiada.|Invitación aceptada.|Iniciar sesión|Correo electrónico|Contraseña|Continuar como invitado|Google · simulación local',
+ 'pt-BR':'O código não substitui a senha.|Criar conta|Confirmar e-mail|Esqueci a senha|Inserir código de recuperação|Aceitar convite|Código por e-mail|Nova senha|Verificar código|Voltar|Confira o e-mail.|Código inválido ou expirado.|E-mail confirmado.|Senha alterada.|Convite aceito.|Entrar|E-mail|Senha|Continuar como convidado|Google · simulação local',
+ it:'Il codice non sostituisce la password.|Crea account|Conferma email|Password dimenticata|Inserisci codice di recupero|Accetta invito|Codice via email|Nuova password|Verifica codice|Indietro|Controlla e-mail.|Codice non valido o scaduto.|Email confermata.|Password cambiata.|Invito accettato.|Accedi|Email|Password|Continua come ospite|Google · simulazione locale',
+ de:'Der Code ersetzt das Passwort nicht.|Konto erstellen|E-Mail bestätigen|Passwort vergessen|Wiederherstellungscode eingeben|Einladung annehmen|Code aus der E-Mail|Neues Passwort|Code prüfen|Zurück|e-mail prüfen.|Code ungültig oder abgelaufen.|E-Mail bestätigt.|Passwort geändert.|Einladung angenommen.|Anmelden|E-Mail|Passwort|Als Gast fortfahren|Google · lokale Simulation'
 };
 const panelKeys='tracker blank backup copy save sync export remote rescue logout draft accept discard'.split(' ');
 const panels={
@@ -370,7 +381,8 @@ async function emailFlow(action){
   address=$('email').value.trim().toLowerCase();
   const password=$('password').value;
   $('password').value='';
-  if(!/^[a-z0-9.-]+@example\.com$/i.test(address))throw Error();
+  if(!address||!$('email').checkValidity()||(!pages&&!/^[a-z0-9.-]+@example\.com$/i.test(address)))throw Error();
+  if(!signup&&['signup','resume'].includes(action))throw Error();
   if(action==='login'){
     if(!navigator.onLine)throw Error();
     revoke();

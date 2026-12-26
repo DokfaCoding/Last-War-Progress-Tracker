@@ -4,8 +4,8 @@
 const RELEASE = "1.16.5-rc1";
 const SCOPE = self.registration.scope;
 const PREFIX = "lwpt-shell:" + SCOPE + ":";
-const profiles = SCOPE === "http://127.0.0.1:4173/";
-const CACHE = PREFIX + RELEASE + (profiles ? ":profiles-4" : "");
+const profiles = SCOPE === "http://127.0.0.1:4173/" || SCOPE === "https://dokfacoding.github.io/Last-War-Progress-Tracker/";
+const CACHE = PREFIX + RELEASE + (profiles ? ":profiles-5" : "");
 const absolute = path => new URL(path, SCOPE).href;
 const OCR = {
   "assets/ocr/5.1.1/eng.traineddata.gz": "sha256-RbTLNGckrBd08cNvQvGCuIe82yjr5j5v/5CsQfP8/5E=",

@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="fr"><meta charset="utf-8"><meta name="referrer" content="no-referrer"><meta name="viewport" content="width=device-width,initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; frame-src 'self'; worker-src 'self'; script-src 'self'; style-src 'unsafe-inline'; connect-src http://127.0.0.1:54321; base-uri 'none'; form-action 'none'">
-<title>Tracker · Profils de test</title>
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; frame-src 'self'; worker-src 'self'; script-src 'self'; style-src 'unsafe-inline'; connect-src http://127.0.0.1:54321 https://rkxitpawkrvswktkcmgo.supabase.co; base-uri 'none'; form-action 'none'">
+<title>Tracker · Profil</title>
 <style>
 *{box-sizing:border-box}body{background:#101d2a;color:#eff6ff;margin:0;font:16px/1.5 system-ui}
 main{max-width:430px;padding:22px;margin:auto}h1,h2{margin:12px 0;font-size:1.5rem}
@@ -9,10 +9,15 @@ aside,small{color:#acd4e8}section{border:1px solid #43576b;border-radius:16px;pa
 select,button,input{font:inherit;width:100%;padding:10px;border:1px solid #7896ae;border-radius:9px;margin:5px 0 10px;background:#102133;color:inherit}
 button{background:#274766;cursor:pointer;min-height:46px}button.primary{background:#80dbc8;color:#092735;font-weight:bold}
 button:disabled{opacity:.5}output{display:block;color:#ffdc8e}input[type=checkbox]{width:auto}label{display:block}[hidden]{display:none!important}
+main:has(#work:not([hidden])){max-width:none;padding:0}
+#work{border:0;margin:0;padding:0}
+#mount iframe{display:block;width:100%;height:78dvh;border:0}
+#work>p,main:has(#work:not([hidden]))>output{padding:6px 12px}
+main:has(#work:not([hidden]))>h1{display:none}
 </style>
-<main><aside>LABORATOIRE LOCAL · Données fictives</aside>
+<main><aside hidden id="labNotice">LABORATOIRE LOCAL · Données fictives</aside>
 <h1>Ma progression</h1>
-<output id="status" aria-live="polite">Accès réservé au test local.</output>
+<output id="status" aria-live="polite">Comptes désactivés.</output>
 <section id="entry" hidden>
 <select aria-label="Langue / Language" id="locale">
 <option value="fr">Français</option><option value="en">English</option><option value="es">Español</option>
@@ -22,11 +27,11 @@ button:disabled{opacity:.5}output{display:block;color:#ffdc8e}input[type=checkbo
 <button id="guest" class="primary">Continuer en invité</button>
 <small>Sur cet appareil uniquement. Aucun compte requis.</small>
 <h2>Par e-mail</h2>
-<label>Adresse de test<input id="email" type="email" autocomplete="off" placeholder="nom@example.com"></label>
-<label>Mot de passe fictif<input type="password" id="password" autocomplete="off"></label>
+<label>Adresse e-mail<input id="email" type="email" autocomplete="off" placeholder="nom@example.com"></label>
+<label>Mot de passe<input type="password" id="password" autocomplete="off"></label>
 <label><input id="trust" type="checkbox"><span id="trustText"></span></label>
 <button id="login" class="primary">Se connecter</button>
-<button id="signup">Créer un compte de test</button>
+<button id="signup">Créer un compte</button>
 <button id="resume">Saisir un code de confirmation</button>
 <button id="recover">Mot de passe oublié</button>
 <button id="resumeRecovery"></button><button id="invite"></button>
@@ -52,7 +57,7 @@ button:disabled{opacity:.5}output{display:block;color:#ffdc8e}input[type=checkbo
 <button id="extras">Exporter les préférences et portraits locaux</button>
 <label id="restoreBox" hidden>Charger une copie locale sur cet appareil vierge<input type="file" id="restore" accept=".json"></label>
 <small>Les portraits et préférences restent sur cet appareil. Le JSON du jeu reste séparé.</small>
-<label>Médailles de test<input type="number" min="0" step="1" id="stock"></label>
+<label>Médailles<input type="number" min="0" step="1" id="stock"></label>
 <button id="save" class="primary">Enregistrer</button>
 <button id="sync">Synchroniser</button>
 <button id="export">Exporter la copie locale</button>
