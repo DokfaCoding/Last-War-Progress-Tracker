@@ -5,25 +5,29 @@ from pathlib import Path
 from http.server import ThreadingHTTPServer, SimpleHTTPRequestHandler
 from playwright.sync_api import sync_playwright
 
-class Static(SimpleHTTPRequestHandler):
-    def log_message(self,*args):pass
+from browser_probe import Static, ready, trace
+ThreadingHTTPServer.request_queue_size=64
+trace("starting cold_start.py")
 
 url='http://127.0.0.1:4173/index.html'
 root=Path(__file__).resolve().parents[2]
 with tempfile.TemporaryDirectory() as directory, sync_playwright() as p:
     def launch(offline):
+        trace("launch offline" if offline else "launch online")
         c=p.chromium.launch_persistent_context(directory,executable_path=os.environ['CHROMIUM_PATH'],
             args=['--proxy-server=http://127.0.0.1:1','--proxy-bypass-list=127.0.0.1','--disable-background-networking'],
             offline=offline,viewport={'width':375,'height':760})
         c.add_init_script("if(self===top)window.localLabKey='mock'")
         t=c.new_page()
         t.set_default_timeout(15000)
-        t.goto(url)
+        trace("opening Tracker")
+        t.goto(url,wait_until="domcontentloaded")
+        trace("Tracker DOM ready")
         return c,t
     with ThreadingHTTPServer(('127.0.0.1',4173),partial(Static,directory=str(root))) as server:
         threading.Thread(target=server.serve_forever,daemon=True).start()
         c,t=launch(False)
-        t.evaluate('navigator.serviceWorker.ready.then(()=>true)')
+        ready(t)
         t.click('#setupGuest')
         t.click('#setupSkip')
         saved=t.evaluate("""()=>{
@@ -34,8 +38,10 @@ with tempfile.TemporaryDirectory() as directory, sync_playwright() as p:
           return localStorage.getItem('rain.hero.progress.v1')
         }""")
         assert saved
+        trace("closing first process")
         c.close()
         server.shutdown()
+    trace("server stopped")
     c,t=launch(True)
     assert t.evaluate("!navigator.onLine && localStorage.getItem('rain.hero.progress.v1')") == saved
     t.locator('#nav [data-tab=rules]').first.evaluate('el=>el.click()')

@@ -53,11 +53,16 @@ jobs:
         run: |
           set -eu
           cd "$RUNNER_TEMP/sandbox"
+          echo "PROBE preparing browser dependencies"
           python3 -m venv ../browser-env
           ../browser-env/bin/pip install --no-cache-dir -q playwright==1.51.0 greenlet==3.1.1 pyee==12.1.1 typing-extensions==4.13.2
           export CHROMIUM_PATH="$(command -v google-chrome)"
-          ../browser-env/bin/python "$GITHUB_WORKSPACE/experiments/profile-sync/cold_start.py"
-          ../supabase status -o env --override-name auth.anon_key=LOCAL_ANON 2>/dev/null | ../browser-env/bin/python "$GITHUB_WORKSPACE/experiments/profile-sync/lab_test.py"
+          echo "PROBE browser dependencies ready"
+          cold=0
+          timeout -k 5s 65s ../browser-env/bin/python -u "$GITHUB_WORKSPACE/experiments/profile-sync/cold_start.py" || cold=$?
+          echo "PROBE cold exit $cold"
+          ../supabase status -o env --override-name auth.anon_key=LOCAL_ANON 2>/dev/null | timeout -k 5s 190s ../browser-env/bin/python -u "$GITHUB_WORKSPACE/experiments/profile-sync/lab_test.py"
+          test "$cold" = 0
       - name: Discard ephemeral database
         if: always()
         run: |

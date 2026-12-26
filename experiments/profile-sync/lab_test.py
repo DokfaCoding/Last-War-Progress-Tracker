@@ -23,12 +23,14 @@ def mark(name):
     stage=name
     print('CHECK',name,flush=True)
 
-class Static(SimpleHTTPRequestHandler):
-    def log_message(self,*args): pass
+from browser_probe import Static, ready, trace
+ThreadingHTTPServer.request_queue_size=64
+trace("starting lab_test.py")
 
 seen=set()
 valid=set()
 def mail(subject,recipient=email):
+    trace("Mailpit "+subject)
     if mock:
         valid.add((recipient,subject))
         return '123456'
@@ -93,7 +95,9 @@ def perform(browser,key):
         c.on('request',lambda r:calls.append(r.method) if '54321/' in r.url else None)
         t=c.new_page()
         t.set_default_timeout(12000)
-        t.goto(url)
+        trace("opening Tracker")
+        t.goto(url,wait_until="domcontentloaded")
+        trace("Tracker DOM ready")
         t.click('#profileEntry')
         t.wait_for_selector('#guest')
         assert t.evaluate('document.documentElement.scrollWidth<=innerWidth')
@@ -143,7 +147,7 @@ def perform(browser,key):
     status(t,'Simulation Google')
     click(t,'guest')
     mark('Tracker guest setup, inventory, history and local preferences')
-    t.evaluate('navigator.serviceWorker.ready.then(()=>true)')
+    ready(t)
     t.click('#tracker')
     t.wait_for_selector('#setupGuest')
     f=t
@@ -249,7 +253,9 @@ def perform(browser,key):
     status(t,'Consulte')
     expired=mail('RECOVER')
     if mock:valid.clear()
-    else:time.sleep(65)
+    else:
+        trace("intentional expiry wait 65s")
+        time.sleep(65)
     reject(expired)
     mark('expired recovery rejected')
     click(t,'cancel')
@@ -415,6 +421,7 @@ try:
     server=ThreadingHTTPServer(('127.0.0.1',4173),partial(Static,directory=str(root)))
     threading.Thread(target=server.serve_forever,daemon=True).start()
     with sync_playwright() as p:
+        trace("launch Auth browser")
         b=p.chromium.launch(executable_path=os.getenv('CHROMIUM_PATH','/usr/bin/google-chrome'),
             args=['--proxy-server=http://127.0.0.1:1','--proxy-bypass-list=127.0.0.1','--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1','--disable-background-networking'])
         perform(b,key)
