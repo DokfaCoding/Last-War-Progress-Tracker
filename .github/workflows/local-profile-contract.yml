@@ -48,7 +48,7 @@ jobs:
           ../supabase stop --no-backup >/dev/null 2>&1
           python3 "$GITHUB_WORKSPACE/experiments/profile-sync/configure_mail.py"
           ../supabase start -x realtime,storage-api,imgproxy,studio,postgres-meta,edge-runtime,logflare,vector,supavisor >/dev/null 2>&1
-      - name: Tracker profiles, offline restart, account switch and two-device conflict
+      - name: Mailpit codes, invitation, offline profiles and two-device conflict
         timeout-minutes: 5
         run: |
           set -eu

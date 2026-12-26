@@ -8,6 +8,11 @@ from pathlib import Path
 from urllib.request import build_opener, ProxyHandler
 from playwright.sync_api import sync_playwright
 
+def loopback_only(event,args):
+    if event=='socket.connect' and isinstance(args[1],tuple) and args[1][0]!='127.0.0.1':
+        raise PermissionError()
+sys.addaudithook(loopback_only)
+
 mock = sys.argv[1:]==['--mock']
 stage = 'setup'
 url='http://127.0.0.1:4173/lab/'
@@ -23,8 +28,12 @@ def mark(name):
 class Static(SimpleHTTPRequestHandler):
     def log_message(self,*args): pass
 
+seen=set()
+valid=set()
 def mail(subject,recipient=email):
-    if mock:return '123456'
+    if mock:
+        valid.add((recipient,subject))
+        return '123456'
     client=build_opener(ProxyHandler({}))
     def read(path):
         with client.open('http://127.0.0.1:54324/api/v1/'+path,timeout=4) as f:
@@ -32,10 +41,13 @@ def mail(subject,recipient=email):
     for _ in range(30):
         for item in read('messages')['messages']:
             if not any(t['Address']==recipient for t in item['To']):continue
+            if item['ID'] in seen:continue
             msg=read('message/'+item['ID'])
-            body=msg.get('Text','')+' '+msg.get('HTML','')
-            match=re.search(subject+r'\s*([0-9]{6})',body)
-            if match:return match.group(1)
+            body=msg['HTML']
+            if {'CONFIRM':'Confirmer votre adresse','RECOVER':'Réinitialiser votre mot de passe','INVITE':'Accepter votre invitation'}[subject] not in body:continue
+            assert not re.search(r'href|https?:|token_hash',body,re.I)
+            seen.add(item['ID'])
+            return re.search(r'<strong>([0-9]{6})</strong>',body)[1]
         time.sleep(.5)
     raise RuntimeError()
 
@@ -58,8 +70,11 @@ def fake(route):
         return reply({'access_token':'mock','user':{'id':'device-test'}} if confirmed and body['password']==current else {},
                      200 if confirmed and body['password']==current else 400)
     if path=='auth/v1/verify':
+        pair=(body['email'],{'signup':'CONFIRM','recovery':'RECOVER','invite':'INVITE'}[body['type']])
+        if body['token']!='123456' or pair not in valid:return reply({'error_code':'otp_expired'},403)
+        valid.remove(pair)
         confirmed=True
-        return reply({'access_token':'mock'})
+        return reply({'access_token':'mock','user':{'email':body['email']}})
     if path=='auth/v1/user':
         if req.method=='PUT':current=body['password']
         return reply({'id':'device-test','email_confirmed_at':True})
@@ -144,7 +159,7 @@ def perform(browser,key):
       setLanguage('de');labStore.setItem('lwpt-appearance-v1','premium');
     }""")
     setpack(t,f)
-    seed=snapshot(t)
+    guest_seed=seed=snapshot(t)
     assert seed['server']==1033 and seed['heroes'] and seed['squads'] and len(seed['powerHistory'])==2
     assert seed['resources']['shared']['component5']['stock']==5
     click(t,'accept')
@@ -154,6 +169,33 @@ def perform(browser,key):
     assert export(t,'export',71)==seed
     click(t,'logout')
     assert not calls
+    mark('six draft locales, no send on resume')
+    titles=set()
+    for lang in ['en','es','pt-BR','it','de','fr']:
+        t.select_option('#locale',lang)
+        for button in ['resume','resumeRecovery','invite']:
+            t.fill('#email',email)
+            click(t,button)
+            titles.add(t.inner_text('#purpose'))
+            assert t.is_visible('#newPassword')==(button!='resume')
+            assert t.evaluate('document.documentElement.scrollWidth<=innerWidth')
+            click(t,'cancel')
+    assert len(titles)==18 and not calls
+    def reject(code):
+        t.fill('#code',code)
+        if t.is_visible('#newPassword'):t.fill('#newPassword',secrets.token_hex(15)+'Aa1!')
+        with t.expect_response(lambda r:r.url.endswith('/auth/v1/verify') and r.request.method=='POST') as req:
+            click(t,'confirm')
+        assert req.value.status in [400,403,422] and req.value.json().get('error_code')=='otp_expired'
+        assert t.is_visible('#verify') and not t.is_visible('#profile') and not t.input_value('#code')
+        status(t,'Code invalide')
+    def wrong(code):
+        reject(str((int(code[0])+1)%10)+code[1:])
+    def replay(button,code):
+        t.fill('#email',email)
+        click(t,button)
+        reject(code)
+        click(t,'cancel')
     mark('signup and confirmation required')
     t.fill('#email',email)
     t.fill('#password',password)
@@ -165,9 +207,13 @@ def perform(browser,key):
     mark('confirm code from test inbox')
     # Re-open the pending local verification screen without another send.
     click(t,'resume')
-    t.fill('#code',mail('CONFIRM'))
+    code=mail('CONFIRM')
+    wrong(code)
+    t.fill('#code',code)
     click(t,'confirm')
     status(t,'Adresse confirmée')
+    replay('resume',code)
+    mark('wrong and replayed confirmation rejected')
     mark('sign in, backup, explicit guest copy')
     login(t,password)
     status(t,'Compte vide')
@@ -196,10 +242,23 @@ def perform(browser,key):
     t.fill('#email',email)
     click(t,'recover')
     status(t,'Consulte')
-    t.fill('#code',mail('RECOVER'))
+    expired=mail('RECOVER')
+    if mock:valid.clear()
+    else:time.sleep(65)
+    reject(expired)
+    mark('expired recovery rejected')
+    click(t,'cancel')
+    t.fill('#email',email)
+    click(t,'recover')
+    status(t,'Consulte')
+    code=mail('RECOVER')
+    wrong(code)
+    t.fill('#code',code)
     t.fill('#newPassword',replacement)
     click(t,'confirm')
     status(t,'Mot de passe remplacé')
+    replay('resumeRecovery',code)
+    mark('wrong and replayed recovery rejected')
     login(t,password)
     assert not t.is_visible('#profile')
     login(t,replacement)
@@ -308,13 +367,38 @@ def perform(browser,key):
     click(t,'guest')
     assert t.input_value('#stock')=='71'
     click(other,'logout')
+    click(t,'logout')
+    mark('isolated invitation')
+    invited=secrets.token_hex(10)+'@example.com'
+    if not mock:
+        # Fixture setup only. No redirects, no privileged key in Chromium.
+        from http.client import HTTPConnection
+        conn=HTTPConnection('127.0.0.1',54321,timeout=10)
+        try:
+            conn.request('POST','/auth/v1/invite',json.dumps({'email':invited}),
+                         {'Content-Type':'application/json','apikey':key,'Authorization':'Bearer '+admin})
+            assert conn.getresponse().status in [200,201]
+        finally:conn.close()
+    t.fill('#email',invited)
+    click(t,'invite')
+    t.fill('#code',mail('INVITE',invited))
+    t.fill('#newPassword',secrets.token_hex(18)+'Aa1!')
+    click(t,'confirm')
+    status(t,'Invitation acceptée')
+    assert not t.is_visible('#profile')
+    click(t,'guest')
+    assert export(t,'export',71)==guest_seed
     print('PASS browser', 'mock' if mock else 'loopback Auth, Mailpit and REST')
 
 current,confirmed,record=password,False,None
 try:
-    key='mock' if mock else re.search(r"""^(?:LOCAL_ANON|ANON_KEY)=["']?([^"'\s]+)""",sys.stdin.read(),re.M)[1]
+    env='' if mock else sys.stdin.read()
+    key='mock' if mock else re.search(r"""^(?:LOCAL_ANON|ANON_KEY)=["']?([^"'\s]+)""",env,re.M)[1]
     if not mock:
         import base64
+        admin=re.search(r"""^(?:LOCAL_FIXTURE|SERVICE_ROLE_KEY)=["']?([^"'\s]+)""",env,re.M)[1]
+        assert json.loads(base64.urlsafe_b64decode(admin.split('.')[1]+'==='))['role']=='service_role'
+        del env
         assert json.loads(base64.urlsafe_b64decode(key.split('.')[1]+'==='))['role']=='anon'
     workspace=tempfile.TemporaryDirectory()
     build(Path(workspace.name))
@@ -322,7 +406,7 @@ try:
     threading.Thread(target=server.serve_forever,daemon=True).start()
     with sync_playwright() as p:
         b=p.chromium.launch(executable_path=os.getenv('CHROMIUM_PATH','/usr/bin/google-chrome'),
-            args=['--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1','--disable-background-networking'])
+            args=['--proxy-server=http://127.0.0.1:1','--proxy-bypass-list=127.0.0.1','--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1','--disable-background-networking'])
         perform(b,key)
         b.close()
     server.shutdown()

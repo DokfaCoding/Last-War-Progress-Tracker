@@ -6,14 +6,18 @@
 *{box-sizing:border-box}body{background:#101d2a;color:#eff6ff;margin:0;font:16px/1.5 system-ui}
 main{max-width:430px;padding:22px;margin:auto}h1,h2{margin:12px 0;font-size:1.5rem}
 aside,small{color:#acd4e8}section{border:1px solid #43576b;border-radius:16px;padding:16px;background:#192d40;margin:16px 0}
-button,input{font:inherit;width:100%;padding:10px;border:1px solid #7896ae;border-radius:9px;margin:5px 0 10px;background:#102133;color:inherit}
+select,button,input{font:inherit;width:100%;padding:10px;border:1px solid #7896ae;border-radius:9px;margin:5px 0 10px;background:#102133;color:inherit}
 button{background:#274766;cursor:pointer;min-height:46px}button.primary{background:#80dbc8;color:#092735;font-weight:bold}
-button:disabled{opacity:.5}output{display:block;color:#ffdc8e}input[type=checkbox]{width:auto}label{display:block}
+button:disabled{opacity:.5}output{display:block;color:#ffdc8e}input[type=checkbox]{width:auto}label{display:block}[hidden]{display:none!important}
 </style>
 <main><aside>LABORATOIRE LOCAL · Données fictives</aside>
 <h1>Ma progression</h1>
 <output id="status" aria-live="polite">Accès réservé au test local.</output>
 <section id="entry" hidden>
+<select aria-label="Langue / Language" id="locale">
+<option value="fr">Français</option><option value="en">English</option><option value="es">Español</option>
+<option value="pt-BR">Português</option><option value="it">Italiano</option><option value="de">Deutsch</option>
+</select><small id="draft"></small>
 <button id="resumeLocal" hidden>Reprendre la session locale de cet onglet</button>
 <button id="guest" class="primary">Continuer en invité</button>
 <small>Sur cet appareil uniquement. Aucun compte requis.</small>
@@ -24,6 +28,7 @@ button:disabled{opacity:.5}output{display:block;color:#ffdc8e}input[type=checkbo
 <button id="signup">Créer un compte de test</button>
 <button id="resume">Saisir un code de confirmation</button>
 <button id="recover">Mot de passe oublié</button>
+<button id="resumeRecovery"></button><button id="invite"></button>
 <button id="google">Google · simulation locale</button>
 </section>
 <section id="verify" hidden>

@@ -114,6 +114,7 @@ async function request(path,method='GET',body,bearer='',signal){
     body:JSON.stringify(body),signal:signal||AbortSignal.timeout(12000)});
   const raw=await response.text(),data=raw?JSON.parse(raw):null;
   if(!response.ok){
+    if(path==='auth/v1/verify' && data?.error_code==='otp_expired')throw Error('otp');
     if(response.status===409 && ['PT409','23505'].includes(data?.code))return null;
     throw Object.assign(Error(),{code:response.status===401?'UNAUTHORIZED':'REJECTED'});
   }
@@ -183,8 +184,31 @@ function download(name,value){
   link.href=URL.createObjectURL(new Blob([value],{type:'application/json'}));
   link.download=name+'.json';link.click();setTimeout(()=>URL.revokeObjectURL(link.href),1000);
 }
+// Draft strings restricted to the isolated authentication flow.
+const labels={
+ fr:'Texte provisoire · Le code ne remplace pas le mot de passe.|Créer un compte|Confirmer mon adresse|Mot de passe oublié|Saisir un code de récupération|Accepter une invitation|Code reçu par e-mail|Nouveau mot de passe|Valider le code|Retour|Consulte la boîte de test Mailpit.|Code invalide ou expiré.|Adresse confirmée.|Mot de passe remplacé.|Invitation acceptée.|Se connecter|Adresse e-mail|Mot de passe|Continuer en invité|Google · simulation locale',
+ en:'Draft · The code does not replace your password.|Create account|Confirm my email|Forgot password|Enter recovery code|Accept invitation|Email code|New password|Verify code|Back|Check Mailpit.|Invalid or expired code.|Email confirmed.|Password changed.|Invitation accepted.|Sign in|Email|Password|Continue as guest|Google · local simulation',
+ es:'Texto provisional · El código no sustituye la contraseña.|Crear cuenta|Confirmar correo|Olvidé mi contraseña|Introducir código de recuperación|Aceptar invitación|Código por correo|Nueva contraseña|Verificar código|Volver|Consulta Mailpit.|Código incorrecto o caducado.|Correo confirmado.|Contraseña cambiada.|Invitación aceptada.|Iniciar sesión|Correo electrónico|Contraseña|Continuar como invitado|Google · simulación local',
+ 'pt-BR':'Texto provisório · O código não substitui a senha.|Criar conta|Confirmar e-mail|Esqueci a senha|Inserir código de recuperação|Aceitar convite|Código por e-mail|Nova senha|Verificar código|Voltar|Confira o Mailpit.|Código inválido ou expirado.|E-mail confirmado.|Senha alterada.|Convite aceito.|Entrar|E-mail|Senha|Continuar como convidado|Google · simulação local',
+ it:'Testo provvisorio · Il codice non sostituisce la password.|Crea account|Conferma email|Password dimenticata|Inserisci codice di recupero|Accetta invito|Codice via email|Nuova password|Verifica codice|Indietro|Controlla Mailpit.|Codice non valido o scaduto.|Email confermata.|Password cambiata.|Invito accettato.|Accedi|Email|Password|Continua come ospite|Google · simulazione locale',
+ de:'Entwurf · Der Code ersetzt das Passwort nicht.|Konto erstellen|E-Mail bestätigen|Passwort vergessen|Wiederherstellungscode eingeben|Einladung annehmen|Code aus der E-Mail|Neues Passwort|Code prüfen|Zurück|Mailpit prüfen.|Code ungültig oder abgelaufen.|E-Mail bestätigt.|Passwort geändert.|Einladung angenommen.|Anmelden|E-Mail|Passwort|Als Gast fortfahren|Google · lokale Simulation'
+};
+let words;
+function translate(){
+  document.documentElement.lang=$('locale').value;
+  words=labels[$('locale').value].split('|');
+  ['draft','signup','resume','recover','resumeRecovery','invite','code','newPassword','confirm','cancel',
+    null,null,null,null,null,'login','email','password','guest','google'].forEach((id,i)=>{
+      if(!id)return;
+      const el=$(id);
+      if(el.tagName==='INPUT')el.parentNode.firstChild.nodeValue=words[i];
+      else el.textContent=words[i];
+    });
+}
+$('locale').onchange=translate;
+translate();
 async function emailFlow(action){
-  address=$('email').value.trim();
+  address=$('email').value.trim().toLowerCase();
   const password=$('password').value;
   $('password').value='';
   if(!/^[a-z0-9.-]+@example\.com$/i.test(address))throw Error();
@@ -196,25 +220,27 @@ async function emailFlow(action){
     if(state==='pending')await sync();
     return;
   }
-  if(action!=='resume')await auth(action,action==='signup'?{email:address,password}:{email:address});
-  if(action==='resume')action='signup';
-  pending=action;
-  $('purpose').textContent=action==='signup'?'Confirmer mon adresse':'Réinitialiser mon accès';
-  $('newLabel').hidden=action==='signup';
-  view('verify','Consulte la boîte de test Mailpit.');
+  if(action==='signup'||action==='recover')
+    await auth(action,action==='signup'?{email:address,password}:{email:address});
+  pending={signup:'signup',resume:'signup',recover:'recovery',resumeRecovery:'recovery',invite:'invite'}[action];
+  $('purpose').textContent=words[{signup:2,recovery:4,invite:5}[pending]];
+  $('newLabel').hidden=pending==='signup';
+  view('verify',words[10]);
 }
 async function verify(){
-  const recovery=pending==='recover';
+  const recovery=pending!=='signup';
   const code=$('code').value,password=$('newPassword').value;
   $('code').value=$('newPassword').value='';
   if(!/^\d{6}$/.test(code)||(recovery&&password.length<8))throw Error();
-  const session=await auth('verify',{type:recovery?'recovery':'signup',email:address,token:code});
+  const session=await auth('verify',{type:pending,email:address,token:code});
+  if(!session.access_token)throw Error();
   try {
+    if(session.user?.email!==address)throw Error();
     if(recovery)await request('auth/v1/user','PUT',{password},session.access_token);
   } finally {
     await auth('logout?scope=local',undefined,session.access_token);
   }
-  home(recovery?'Mot de passe remplacé.':'Adresse confirmée.');
+  home(words[{signup:12,recovery:13,invite:14}[pending]]);
 }
 const actions={
   resumeLocal(){
@@ -245,6 +271,7 @@ const actions={
     }
   },
   login:()=>emailFlow('login'),signup:()=>emailFlow('signup'),recover:()=>emailFlow('recover'),
+  invite:()=>emailFlow('invite'),resumeRecovery:()=>emailFlow('resumeRecovery'),
   resume:()=>emailFlow('resume'),confirm:verify,cancel:()=>home(),
   async google(){
     const options={provider:'google',options:{redirectTo:location.origin+'/lab/callback',scopes:'openid email profile'}};
@@ -288,7 +315,8 @@ async function run(action){
     return action();
   })}
   catch(e){
-    if(e.code==='UNAUTHORIZED'||e.message==='locked'||e.message==='identity-changed'){
+    if(e.message==='otp')$('status').textContent=words[11];
+    else if(e.code==='UNAUTHORIZED'||e.message==='locked'||e.message==='identity-changed'){
       forget();home('Session expirée. Reconnecte-toi.');
     }else if(frame)$('status').textContent='Non enregistré. Exporte le brouillon avant de quitter.';
     else if(mode==='account'&&engine.snapshot()?.dirty)$('status').textContent='Copie locale en attente. Vérifie la connexion avant de synchroniser.';
