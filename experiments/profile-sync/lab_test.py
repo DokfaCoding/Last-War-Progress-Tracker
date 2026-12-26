@@ -1,6 +1,4 @@
 """Disposable browser lab. --mock never contacts Auth. Otherwise read local CLI status on stdin."""
-from tracker_lab import build
-import tempfile
 import json, os, re, secrets, sys, threading, time
 from functools import partial
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
@@ -15,7 +13,7 @@ sys.addaudithook(loopback_only)
 
 mock = sys.argv[1:]==['--mock']
 stage = 'setup'
-url='http://127.0.0.1:4173/lab/'
+url='http://127.0.0.1:4173/index.html'
 email=secrets.token_hex(10)+'@example.com'
 second_email=secrets.token_hex(10)+'@example.com'
 password=secrets.token_hex(18)+'Aa1!'
@@ -96,6 +94,7 @@ def perform(browser,key):
         t=c.new_page()
         t.set_default_timeout(12000)
         t.goto(url)
+        t.click('#profileEntry')
         t.wait_for_selector('#guest')
         assert t.evaluate('document.documentElement.scrollWidth<=innerWidth')
         return t
@@ -132,12 +131,12 @@ def perform(browser,key):
         pack=t.evaluate('''()=>{
           const c=document.createElement('canvas');c.width=c.height=8;
           c.getContext('2d').fillRect(0,0,8,8);
-          const ids=document.querySelector('iframe').contentWindow.labIds();
+          const ids=document.querySelector('#mount iframe')?.contentWindow.labIds()??Object.keys(catalog);
           return {format:'last-war-portrait-pack',version:1,portraits:Object.fromEntries(ids.map(k=>[k,c.toDataURL('image/webp')]))}
         }''')
         f.locator('#portraitFile').set_input_files(dict(name='sample.json',mimeType='application/json',buffer=json.dumps(pack).encode()))
-        t.locator('body').evaluate("async()=>{for(let n=0;n<40&&!labStore.getItem('rain.hero.portraits.v1');n++)await new Promise(r=>setTimeout(r,50))}")
-        assert t.evaluate("!!labStore.getItem('rain.hero.portraits.v1')")
+        t.locator('body').evaluate("async()=>{for(let n=0;n<40&&!(window.labStore||localStorage).getItem('rain.hero.portraits.v1');n++)await new Promise(r=>setTimeout(r,50))}")
+        assert t.evaluate("!!(window.labStore||localStorage).getItem('rain.hero.portraits.v1')")
     mark('guest and simulated Google')
     t=page()
     click(t,'google')
@@ -145,24 +144,26 @@ def perform(browser,key):
     click(t,'guest')
     mark('Tracker guest setup, inventory, history and local preferences')
     t.evaluate('navigator.serviceWorker.ready.then(()=>true)')
-    t.reload()
-    click(t,'guest')
-    f=tracker(t)
-    f.locator('#setupGuest').click()
-    f.locator('#setupSkip').click()
-    if f.locator('#setupHome').count():f.locator('#setupHome').click()
+    t.click('#tracker')
+    t.wait_for_selector('#setupGuest')
+    f=t
+    t.click('#setupGuest')
+    t.click('#setupSkip')
+    if t.locator('#setupHome').count():t.click('#setupHome')
     rules(f,1033)
     f.locator('#view').evaluate("""()=> {
       state.stock=71;
       state.powerHistory=powerApplyPlan([],{date:'2025-01-02',values:[11111111,22222222]},'manual');
       invCommit({component5:{min:5,max:5,raw:'5',approx:false}},'2025-01-02T10:00:00.000Z');
-      setLanguage('de');labStore.setItem('lwpt-appearance-v1','premium');
+      setLanguage('de');localStorage.setItem('lwpt-appearance-v1','premium');save();
     }""")
     setpack(t,f)
-    guest_seed=seed=snapshot(t)
+    guest_seed=seed=t.evaluate("JSON.parse(localStorage.getItem('rain.hero.progress.v1'))")
     assert seed['server']==1033 and seed['heroes'] and seed['squads'] and len(seed['powerHistory'])==2
     assert seed['resources']['shared']['component5']['stock']==5
-    click(t,'accept')
+    t.locator("#nav [data-tab=rules]").first.evaluate("el=>el.click()")
+    t.locator('#profileEntry').evaluate('a=>a.click()')
+    click(t,'guest')
     local=export(t,'extras',None)
     assert local['rain.hero.language.v1']=='de' and local['lwpt-appearance-v1']=='premium'
     assert 'rain.hero.portraits.v1' in local
@@ -171,8 +172,11 @@ def perform(browser,key):
     assert not calls
     mark('six draft locales, no send on resume')
     titles=set()
+    exports=set()
     for lang in ['en','es','pt-BR','it','de','fr']:
         t.select_option('#locale',lang)
+        exports.add(t.text_content('#remote'))
+        assert t.locator('#draft').count()==1
         for button in ['resume','resumeRecovery','invite']:
             t.fill('#email',email)
             click(t,button)
@@ -180,7 +184,7 @@ def perform(browser,key):
             assert t.is_visible('#newPassword')==(button!='resume')
             assert t.evaluate('document.documentElement.scrollWidth<=innerWidth')
             click(t,'cancel')
-    assert len(titles)==18 and not calls
+    assert len(exports)==6 and len(titles)==18 and not calls
     def reject(code):
         t.fill('#code',code)
         if t.is_visible('#newPassword'):t.fill('#newPassword',secrets.token_hex(15)+'Aa1!')
@@ -227,6 +231,7 @@ def perform(browser,key):
     assert export(t,'extras',None)=={}
     mark('Tracker account editing and local-only custom portrait')
     f=tracker(t)
+    assert export(t,'draft',None)['payload']['server']==1033
     rules(f,1034)
     setpack(t,f)
     seed=snapshot(t)
@@ -319,8 +324,14 @@ def perform(browser,key):
     click(t,'logout')
     t.close()
     t=t.context.new_page()
-    t.context.set_offline(False)
+    t.set_default_timeout(12000)
+    t.context.set_offline(True)
     t.goto(url)
+    t.locator("#nav [data-tab=rules]").first.evaluate("el=>el.click()")
+    t.locator("#profileEntry").evaluate("a=>a.click()")
+    t.wait_for_selector("#guest")
+    assert not t.is_visible("#resumeLocal") and not t.is_visible("#profile")
+    t.context.set_offline(False)
     login(t,replacement)
     status(t,'Synchronisé')
     assert t.input_value('#stock')=='83'
@@ -400,9 +411,8 @@ try:
         assert json.loads(base64.urlsafe_b64decode(admin.split('.')[1]+'==='))['role']=='service_role'
         del env
         assert json.loads(base64.urlsafe_b64decode(key.split('.')[1]+'==='))['role']=='anon'
-    workspace=tempfile.TemporaryDirectory()
-    build(Path(workspace.name))
-    server=ThreadingHTTPServer(('127.0.0.1',4173),partial(Static,directory=workspace.name))
+    root=Path(__file__).resolve().parents[2]
+    server=ThreadingHTTPServer(('127.0.0.1',4173),partial(Static,directory=str(root)))
     threading.Thread(target=server.serve_forever,daemon=True).start()
     with sync_playwright() as p:
         b=p.chromium.launch(executable_path=os.getenv('CHROMIUM_PATH','/usr/bin/google-chrome'),

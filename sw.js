@@ -4,7 +4,8 @@
 const RELEASE = "1.16.4";
 const SCOPE = self.registration.scope;
 const PREFIX = "lwpt-shell:" + SCOPE + ":";
-const CACHE = PREFIX + RELEASE;
+const profiles = SCOPE === "http://127.0.0.1:4173/";
+const CACHE = PREFIX + RELEASE + (profiles ? ":profiles-1" : "");
 const absolute = path => new URL(path, SCOPE).href;
 const OCR = {
   "assets/ocr/5.1.1/eng.traineddata.gz": "sha256-RbTLNGckrBd08cNvQvGCuIe82yjr5j5v/5CsQfP8/5E=",
@@ -25,6 +26,8 @@ const REQUIRED = [
   "assets/import-examples/ew.webp", "assets/import-examples/gear.webp",
   "assets/import-examples/skills.webp", "assets/import-examples/wall.webp"
 ];
+if (profiles) REQUIRED.push("experiments/profile-sync/lab/index.html",
+  "experiments/profile-sync/lab/app.mjs", "experiments/profile-sync/engine.mjs");
 const requiredUrls = new Set(REQUIRED.map(absolute));
 self.addEventListener("install", event => {
   event.waitUntil((async () => {

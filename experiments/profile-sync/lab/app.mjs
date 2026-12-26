@@ -2,14 +2,14 @@ import {ProfileSync,checkPayload} from '../engine.mjs';
 const $=id=>document.getElementById(id);
 if(location.origin!=='http://127.0.0.1:4173'||!window.localLabKey)throw Error('Local lab only');
 const api='http://127.0.0.1:54321/';
-const guestKey='lab.guest';
+
 const empty=()=>({version:1,heroes:[],stock:0});
-const guestRecord=()=>JSON.parse(localStorage.getItem(guestKey)??'null');
-const guest=()=>checkPayload(guestRecord()?.payload??guestRecord()??empty());
+const guestRecord=()=>JSON.parse(localStorage.getItem(progressKey)??'null');
+const guest=()=>checkPayload(guestRecord()??empty());
 let loadedProfile=false;
-let owner='',frame=null,buffer=null,extraWrite,guestGeneration=0;
+let owner='',frame=null,buffer=null,extraWrite;
 const progressKey='rain.hero.progress.v1', resumeKey='lab.tab';
-const extras=()=>mode==='guest'?guestRecord()?.local??{}:engine.snapshot()?.local??{};
+const extras=()=>mode==='guest'?Object.fromEntries(Object.keys(localStorage).filter(allowed).map(k=>[k,localStorage.getItem(k)])):engine.snapshot()?.local??{};
 const allowed=k=>['rain.hero.language.v1','lwpt-appearance-v1','rain.hero.portraits.v1'].includes(k)||k.startsWith('lwpt.guide.v1.');
 // Append-only recovery copies, never transmitted to the REST adapter.
 async function recovery(draft){
@@ -70,9 +70,9 @@ function openTracker(){
   frame=document.createElement('iframe');
   frame.title='Tracker local';
   frame.style='width:100%;height:68vh;border:0';
-  frame.src='./tracker/index.html';
+  frame.src='../../../index.html';
   $('mount').replaceChildren(frame);
-  view('work','Brouillon local · aucune synchronisation avant validation.');
+  view('work',panel[20]);
 }
 function working(){
   const payload=frame.contentWindow.labSnapshot();
@@ -145,7 +145,8 @@ function adapter(access,expectedOwner){
 function render(){
   const signed=mode==='account',record=signed?engine.snapshot():{payload:guest()};
   const conflict=record?.conflict!==undefined;
-  guestGeneration=guestRecord()?.generation??0;
+  $('save').hidden=!signed;
+  $('stock').readOnly=!signed;
   ticket=signed?engine.editTicket():null;
   $('title').textContent=signed?'Mon compte de test':'Invité · cet appareil';
   $('restoreBox').hidden=!signed||!!conflict||!record||Object.keys(extras()).length>0;
@@ -159,7 +160,7 @@ function render(){
   $('remote').hidden=!record?.conflict;
   const summary=p=>p?'Serveur de jeu '+(p.server??'—')+' · '+p.stock+' médailles':'absent';
   $('difference').textContent=conflict?'Ici : '+summary(record.payload)+' / En ligne : '+summary(record.conflict?.payload):'';
-  view('profile',!signed?'Profil local':conflict?'Conflit':!record?'Compte vide':record.dirty?'En attente de synchronisation':token?'Synchronisé':'Copie locale · reconnecte-toi pour synchroniser');
+  view('profile',panel[!signed?18:conflict?14:!record?15:record.dirty?16:token?17:19]);
 }
 async function sync(){
   if(mode!=='account'||!token||frame)return;
@@ -167,14 +168,9 @@ async function sync(){
   render();
 }
 async function stage(value,local){
-  if(mode==='guest'){
-    if((guestRecord()?.generation??0)!==guestGeneration)throw Error('stale-tab');
-    localStorage.setItem(guestKey,JSON.stringify({payload:checkPayload(value),
-      generation:guestGeneration+1,local:local??extras()}));
-  }else{
-    extraWrite=local;
-    try {engine.stage(value,ticket)}finally{extraWrite=undefined}
-  }
+  if(mode!=='account')throw Error();
+  extraWrite=local;
+  try {engine.stage(value,ticket)}finally{extraWrite=undefined}
   closeFrame();
   render();
   await sync();
@@ -193,11 +189,26 @@ const labels={
  it:'Testo provvisorio · Il codice non sostituisce la password.|Crea account|Conferma email|Password dimenticata|Inserisci codice di recupero|Accetta invito|Codice via email|Nuova password|Verifica codice|Indietro|Controlla Mailpit.|Codice non valido o scaduto.|Email confermata.|Password cambiata.|Invito accettato.|Accedi|Email|Password|Continua come ospite|Google · simulazione locale',
  de:'Entwurf · Der Code ersetzt das Passwort nicht.|Konto erstellen|E-Mail bestätigen|Passwort vergessen|Wiederherstellungscode eingeben|Einladung annehmen|Code aus der E-Mail|Neues Passwort|Code prüfen|Zurück|Mailpit prüfen.|Code ungültig oder abgelaufen.|E-Mail bestätigt.|Passwort geändert.|Einladung angenommen.|Anmelden|E-Mail|Passwort|Als Gast fortfahren|Google · lokale Simulation'
 };
+const panelKeys='tracker blank backup copy save sync export remote rescue logout draft accept discard'.split(' ');
+const panels={
+ fr:'Ouvrir le Tracker|Créer un profil vide|Exporter l’invité en JSON|Copier vers ce compte vide|Enregistrer|Synchroniser|Exporter la copie locale|Exporter la copie distante|Exporter les brouillons hors limite|Quitter le profil|Exporter le brouillon|Enregistrer ce profil complet|Annuler les modifications|J’ai vérifié le JSON et je veux copier l’invité. L’original reste local.|Conflit|Compte vide|En attente de synchronisation|Synchronisé|Profil local|Se reconnecter|Brouillon à valider avant de quitter|Deux versions à conserver. Exporte les deux copies.',
+ en:'Open Tracker|Create empty profile|Export guest JSON|Copy to empty account|Save|Sync|Export local copy|Export remote copy|Export oversized drafts|Sign out|Export draft|Save complete profile|Discard changes|I checked the JSON and want to copy the guest profile. The original stays local.|Conflict|Empty account|Pending sync|Synced|Local profile|Sign in again|Save your draft before leaving|Keep both versions. Export both copies.',
+ es:'Abrir Tracker|Crear perfil vacío|Exportar JSON de invitado|Copiar a cuenta vacía|Guardar|Sincronizar|Exportar copia local|Exportar copia remota|Exportar borradores grandes|Cerrar sesión|Exportar borrador|Guardar perfil completo|Descartar cambios|Revisé el JSON y quiero copiar el perfil invitado. El original queda en el dispositivo.|Conflicto|Cuenta vacía|Sincronización pendiente|Sincronizado|Perfil local|Volver a iniciar sesión|Guarda el borrador antes de salir|Conserva ambas versiones. Exporta las dos copias.',
+ 'pt-BR':'Abrir Tracker|Criar perfil vazio|Exportar JSON de convidado|Copiar para conta vazia|Salvar|Sincronizar|Exportar cópia local|Exportar cópia remota|Exportar rascunhos grandes|Sair|Exportar rascunho|Salvar perfil completo|Descartar alterações|Conferi o JSON e quero copiar o perfil de convidado. O original fica no aparelho.|Conflito|Conta vazia|Sincronização pendente|Sincronizado|Perfil local|Entrar novamente|Salve o rascunho antes de sair|Mantenha as duas versões. Exporte ambas.',
+ it:'Apri Tracker|Crea profilo vuoto|Esporta JSON ospite|Copia in account vuoto|Salva|Sincronizza|Esporta copia locale|Esporta copia remota|Esporta bozze grandi|Esci|Esporta bozza|Salva profilo completo|Annulla modifiche|Ho controllato il JSON e voglio copiare il profilo ospite. L’originale resta sul dispositivo.|Conflitto|Account vuoto|Sincronizzazione in attesa|Sincronizzato|Profilo locale|Accedi di nuovo|Salva la bozza prima di uscire|Conserva entrambe le versioni. Esporta entrambe le copie.',
+ de:'Tracker öffnen|Leeres Profil erstellen|Gastprofil als JSON exportieren|In leeres Konto kopieren|Speichern|Synchronisieren|Lokale Kopie exportieren|Serverkopie exportieren|Große Entwürfe exportieren|Abmelden|Entwurf exportieren|Gesamtes Profil speichern|Änderungen verwerfen|Ich habe die JSON-Datei geprüft und möchte das Gastprofil kopieren. Das Original bleibt auf dem Gerät.|Konflikt|Leeres Konto|Synchronisierung ausstehend|Synchronisiert|Lokales Profil|Erneut anmelden|Vor dem Verlassen Entwurf speichern|Beide Versionen behalten und exportieren.'
+};
+let panel;
 let words;
 function translate(){
   document.documentElement.lang=$('locale').value;
+  panel=panels[$('locale').value].split('|');
+  panelKeys.forEach((id,i)=>$(id).textContent=panel[i]);
+  $('consent').nextSibling.nodeValue=' '+panel[13];
+  document.querySelector('#work p').textContent=panel[20];
+  document.querySelector('#conflict h2').textContent=panel[21];
   words=labels[$('locale').value].split('|');
-  ['draft','signup','resume','recover','resumeRecovery','invite','code','newPassword','confirm','cancel',
+  ['draftNotice','signup','resume','recover','resumeRecovery','invite','code','newPassword','confirm','cancel',
     null,null,null,null,null,'login','email','password','guest','google'].forEach((id,i)=>{
       if(!id)return;
       const el=$(id);
@@ -250,7 +261,10 @@ const actions={
     owner=saved.id;mode='account';render();
   },
   guest(){forget();mode='guest';render()},
-  tracker:openTracker,
+  tracker(){
+    if(mode==='guest')location.assign('../../../index.html');
+    else openTracker();
+  },
   extras:()=>download('appareil',JSON.stringify(extras())),
   draft:()=>download('brouillon',JSON.stringify(working())),
   discard(){closeFrame();render()},
@@ -363,6 +377,6 @@ document.body.dataset.ready='yes';
 addEventListener('storage',event=>{
   if(event.key?.startsWith('lab.epoch.')&&!current())home('Session locale fermée.');
 });
-navigator.serviceWorker.register('./cache.js');
+
 addEventListener('online',()=>{if(mode==='account')run(sync)});
 home();

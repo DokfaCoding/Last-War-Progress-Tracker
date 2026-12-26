@@ -48,7 +48,7 @@ jobs:
           ../supabase stop --no-backup >/dev/null 2>&1
           python3 "$GITHUB_WORKSPACE/experiments/profile-sync/configure_mail.py"
           ../supabase start -x realtime,storage-api,imgproxy,studio,postgres-meta,edge-runtime,logflare,vector,supavisor >/dev/null 2>&1
-      - name: Mailpit codes, invitation, offline profiles and two-device conflict
+      - name: Tracker entry, cold start, Mailpit and two-device conflict
         timeout-minutes: 5
         run: |
           set -eu
@@ -56,6 +56,7 @@ jobs:
           python3 -m venv ../browser-env
           ../browser-env/bin/pip install --no-cache-dir -q playwright==1.51.0 greenlet==3.1.1 pyee==12.1.1 typing-extensions==4.13.2
           export CHROMIUM_PATH="$(command -v google-chrome)"
+          ../browser-env/bin/python "$GITHUB_WORKSPACE/experiments/profile-sync/cold_start.py"
           ../supabase status -o env --override-name auth.anon_key=LOCAL_ANON 2>/dev/null | ../browser-env/bin/python "$GITHUB_WORKSPACE/experiments/profile-sync/lab_test.py"
       - name: Discard ephemeral database
         if: always()

@@ -1,6 +1,6 @@
 # Profils fictifs sur machine isolée
 
-Le point d’entrée de cette expérience est http://127.0.0.1:4173/lab/ pendant le test. Le site public ne charge aucun de ces fichiers. Le test démarre un serveur temporaire lié à la boucle locale, fournit au navigateur la clé publique anonyme de la pile jetable et arrête le serveur. Le formulaire ne prend que des adresses fictives @example.com. Ne jamais le connecter à une base hébergée. Les sessions restent en mémoire et les partitions locales non chiffrées sont limitées au banc d’essai.
+Le point d’entrée de cette expérience est http://127.0.0.1:4173/index.html pendant le test. Le site public ne charge aucun de ces fichiers. Le test démarre un serveur temporaire lié à la boucle locale, fournit au navigateur la clé publique anonyme de la pile jetable et arrête le serveur. Le formulaire ne prend que des adresses fictives @example.com. Ne jamais le connecter à une base hébergée. Les sessions restent en mémoire et les partitions locales non chiffrées sont limitées au banc d’essai.
 
 Depuis la racine, avec Python Playwright et CHROMIUM_PATH pointant sur Chromium, lancer :
 
@@ -13,7 +13,9 @@ Le premier parcours simule Auth et REST. Dans le workflow isolé, après les tes
 
 ## Test V1.16.4 et périmètre
 
-Le pilote construit dans un dossier temporaire une copie de l’entrée index.html et de ses scripts depuis le même commit. Un cadre à connexion réseau interdite utilise un tampon isolé à la place du stockage du Tracker. Le service worker de laboratoire ne met en cache que les fichiers statiques autorisés. Le service worker public, les appels de contribution et les imports OCR ne sont pas utilisés dans ce cadre. Le parcours invité de l’application sans adaptation est testé séparément avec guest.py.
+Le pilote sert directement le dépôt, sans génération de page. L’accueil et les réglages du Tracker proposent le compte uniquement sur la boucle locale du banc, avec une clé anonyme éphémère fournie par le pilote. Le compte ouvre le même index dans un cadre dont le stockage est remplacé avant les scripts du Tracker. Les modifications restent en brouillon jusqu’à validation explicite. Le service worker du Tracker ajoute trois ressources statiques uniquement à cette origine. Les anciens utilitaires tracker_lab.py et cache-worker.js ne sont plus utilisés.
+
+Le test cold_start.py ferme Chromium puis relance un autre processus sans serveur et hors réseau. Le profil invité reste disponible. Le compte synthétique reste verrouillé, sa partition est conservée. Ce contrôle ne simule ni un déverrouillage hors ligne ni une restauration automatique des onglets par le système. La session de cet onglet ne constitue pas une protection cryptographique du disque.
 
 Le test passe par la création invité du Tracker, la saisie du serveur et un profil synthétique avec héros, escouades, stock de coffres et historique de puissance. Les valeurs d’inventaire et d’historique sont injectées via les fonctions du Tracker. La validation explicite prend une copie de l’état complet en mémoire. Vérification du JSON intégral sur le second navigateur avant ouverture de l’éditeur. Après synchronisation, deux éditions indépendantes sur le serveur de jeu et les médailles produisent deux exports distincts. L’application peut normaliser le JSON à la lecture. Un chargement en erreur interdit la validation d’un profil de remplacement. Tester les anciens formats et mutations asynchrones avant tout branchement réel.
 
@@ -43,3 +45,9 @@ Avant tout essai hébergé, obtenir une autorisation distincte et utiliser un en
 Installer séparément les modèles de confirmation, récupération et invitation. Vérifier sur boîtes de recette autorisées la réception sans URL, les codes invalides, expirés ou rejoués, le refus de l’ancien mot de passe, la révocation et l’isolation des profils. Vérifier la gestion des coupures après consommation du code et des messages génériques anti-énumération. Valider les textes provisoires des six langues et traduire les e-mails avant ouverture. En cas d’échec restaurer les paramètres de recette et garder les inscriptions fermées. Aucun changement du fournisseur Google.
 
 [Modèles](https://supabase.com/docs/guides/auth/auth-email-templates) · [Vérification](https://supabase.com/docs/reference/javascript/auth-verifyotp) · [Types REST](https://github.com/supabase/auth/blob/master/internal/api/verify.go) · [Expiration](https://supabase.com/docs/guides/auth/auth-email-passwordless) · [Limites](https://supabase.com/docs/guides/auth/rate-limits)
+
+## Migration et retour arrière
+
+1. Avant tout élargissement, valider les politiques de session et de récupération, les traductions restantes du banc et la protection du stockage local. Utiliser une origine dédiée de recette. Ne jamais transférer la clé privilégiée au client.
+2. Conserver la clé invitée historique. Exporter son JSON, contrôler la sauvegarde et consentir explicitement à la copie uniquement sur compte vide. Portraits et préférences se transfèrent séparément. Si le compte contient déjà une progression, exporter les deux profils et suspendre toute fusion.
+3. Avant retour arrière, sauvegarder chaque profil et ses brouillons, les deux versions des conflits et les éléments locaux. Fermer les éditeurs après vérification. Restaurer les fichiers précédents et installer un cache de version distincte, sans effacer les données du site. Les partitions de comptes demeurent sur l’appareil et ne sont pas chargées comme invité. Le retour à la version invitée seule ne synchronise pas les modifications en attente.
