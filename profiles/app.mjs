@@ -19,7 +19,11 @@ const encode64=b=>btoa(String.fromCharCode(...new Uint8Array(b))).replaceAll('+'
 const digest=async s=>encode64(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(s)));
 const canon=s=>typeof s==='string'?s.trim().toLowerCase():'';
 const fresh=f=>f && Number.isSafeInteger(f.at) && Date.now()>=f.at && Date.now()-f.at<300000;
-let pendingGoogle=null;
+// A static host can serve the same document at the directory URL.
+// Never derive redirect_to from that URL. Supabase still gets the exact allowlisted URI.
+const profileDocument=path=>path===googlePath||path==='/profiles/';
+let pendingGoogle=null,googleReason='G01';
+const googleFailure=()=>googleText()[1]+' ['+googleReason+']';
 function takeReturn(){
   const url=new URL(location.href);
   const returning=!!(url.search||url.hash);
@@ -27,25 +31,37 @@ function takeReturn(){
   try {
     const raw=sessionStorage.getItem(flowKey);
     sessionStorage.removeItem(flowKey);
-    if(!returning)return false;
+    if(!returning){
+      if(raw){googleReason='G06';return true}
+      return false;
+    }
+    if(!profileDocument(url.pathname)){googleReason='G01';return true}
+    if(url.searchParams.has('error')||url.searchParams.has('error_code')||url.hash.includes('error=')){
+      googleReason='G07';return true;
+    }
+    if(!raw){googleReason='G08';return true}
+    googleReason='G09';
     const f=JSON.parse(raw);
     const codes=url.searchParams.getAll('code');
-    if(url.pathname!==googlePath||url.hash||url.searchParams.has('error')||url.searchParams.has('error_code')||
+    if(!fresh(f)){googleReason='G10';return true}
+    if(url.hash||
        codes.length!==1||!/^[-A-Za-z0-9._~]{16,512}$/.test(codes[0])||!fresh(f)||
        !/^[-A-Za-z0-9_]{43}$/.test(f.verifier)||!Object.hasOwn(googleMessages,f.locale))return true;
     $('locale').value=f.locale;
     pendingGoogle={...f,code:codes[0]};
-    setTimeout(()=>{if(pendingGoogle){pendingGoogle=null;$('status').textContent=googleText()[1]}},300000-(Date.now()-f.at));
-  }catch{return returning}
+    setTimeout(()=>{if(pendingGoogle){pendingGoogle=null;googleReason='G10';$('status').textContent=googleFailure()}},300000-(Date.now()-f.at));
+  }catch{googleReason='G04';return returning}
   return returning;
 }
 const returningGoogle=takeReturn();
 async function beginGoogle(){
   const email=canon($('email').value);
   $('password').value='';
-  if(!navigator.onLine||!email||!$('email').checkValidity()||location.pathname!==googlePath){
-    $('status').textContent=googleText()[1];return;
-  }
+  try{
+  googleReason=!navigator.onLine?'G02':!email||!$('email').checkValidity()?'G03':
+    !profileDocument(location.pathname)?'G01':'';
+  if(googleReason){$('status').textContent=googleFailure();return}
+  googleReason='G04';
   revoke();
   const verifier=encode64(crypto.getRandomValues(new Uint8Array(32)));
   const challenge=await digest(verifier);
@@ -53,23 +69,32 @@ async function beginGoogle(){
   dest.search=new URLSearchParams({provider:'google',redirect_to:location.origin+googlePath,
     scopes:'openid profile email',code_challenge:challenge,code_challenge_method:'s256',prompt:'select_account'});
   sessionStorage.setItem(flowKey,JSON.stringify({verifier,expected:await digest(verifier+email),at:Date.now(),locale:$('locale').value}));
-  try{location.assign(dest.href)}catch{sessionStorage.removeItem(flowKey);throw Error()}
+  googleReason='G05';
+  location.assign(dest.href);
+  }catch{
+    try{sessionStorage.removeItem(flowKey)}catch{}
+    $('status').textContent=googleFailure();
+  }
 }
 async function finishGoogle(){
   const f=pendingGoogle;
   pendingGoogle=null;
   let access='';
   try{
+    googleReason=!fresh(f)?'G10':!navigator.onLine?'G02':'G11';
     if(!fresh(f)||!navigator.onLine)throw Error();
+    googleReason='G12';
     const session=await auth('token?grant_type=pkce',{auth_code:f.code,code_verifier:f.verifier});
     access=session.access_token;
     if(!access||!session.user?.id)throw Error();
+    googleReason='G13';
     const u=await request('auth/v1/user','GET',undefined,access);
     const mail=canon(u.email);
     if(!mail||!u.email_confirmed_at||u.is_anonymous||u.id!==session.user.id||
        canon(session.user.email)!==mail||await digest(f.verifier+mail)!==f.expected||
        !u.identities?.some(i=>i.provider==='google'&&i.identity_data?.email_verified===true&&canon(i.identity_data.email)===mail))
       throw Error();
+    googleReason='G14';
     const remote=adapter(access,u.id),read=remote.read;
     // The owner-only RLS row is mandatory, including on later resync.
     remote.read=async signal=>{
@@ -78,18 +103,19 @@ async function finishGoogle(){
       return row;
     };
     await engine.connect(remote);
+    googleReason='G15';
     remember(u.id);
     token=access;mode='account';render();
   }catch{
     if(access)try{await auth('logout?scope=local',undefined,access)}catch{}
-    home(googleText()[1]);
+    home(googleFailure());
   }
 }
 addEventListener('pageshow',ev=>{
   if(ev.persisted){
     sessionStorage.removeItem(flowKey);
     pendingGoogle=null;
-    if(mode==='entry')home(googleText()[1]);
+    if(mode==='entry'){googleReason='G06';home(googleFailure())}
   }
 });
 
@@ -522,6 +548,6 @@ addEventListener('online',()=>{
   if(mode==='account'&&token)run(sync);
 });
 home();
-if(returningGoogle){if(pendingGoogle)run(finishGoogle);else $('status').textContent=googleText()[1]}
+if(returningGoogle){if(pendingGoogle)run(finishGoogle);else $('status').textContent=googleFailure()}
 else if(!navigator.onLine&&available())run(actions.resumeLocal);
 else if(!available())localStorage.removeItem(deviceKey);

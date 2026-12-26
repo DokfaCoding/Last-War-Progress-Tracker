@@ -5,7 +5,7 @@ const RELEASE = "1.16.5-rc1";
 const SCOPE = self.registration.scope;
 const PREFIX = "lwpt-shell:" + SCOPE + ":";
 const profiles = SCOPE === "http://127.0.0.1:4173/";
-const CACHE = PREFIX + RELEASE + (profiles ? ":profiles-3" : "");
+const CACHE = PREFIX + RELEASE + (profiles ? ":profiles-4" : "");
 const absolute = path => new URL(path, SCOPE).href;
 const OCR = {
   "assets/ocr/5.1.1/eng.traineddata.gz": "sha256-RbTLNGckrBd08cNvQvGCuIe82yjr5j5v/5CsQfP8/5E=",

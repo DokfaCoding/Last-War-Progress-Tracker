@@ -9,7 +9,7 @@ def test():
  root=Path(__file__).resolve().parents[2]
  callback=origin+'/profiles/index.html'
  email='owner@example.com'
- for case in ['valid','denied','expired','wrongmail','unverified','wrongid','absent','exchange']:
+ for case in ['valid','normalized','lost','denied','expired','wrongmail','unverified','wrongid','absent','exchange']:
   print(case,flush=True)
   t=b.new_page(service_workers='block',viewport={'width':390,'height':850},is_mobile=True)
   t.add_init_script("window.trackerTestConfig={mode:'loopback',anon:'mock'}")
@@ -19,6 +19,7 @@ def test():
    q=r.request
    u=urlsplit(q.url)
    if q.url.startswith(origin+'/'):
+    if u.path=='/profiles/':return r.fulfill(path=root/'profiles/index.html',content_type='text/html')
     f=root/(u.path.lstrip('/') or 'index.html')
     return r.fulfill(path=f,content_type=mimetypes.guess_type(str(f))[0] or 'application/octet-stream')
    assert q.url.startswith(api+'/auth/v1/') or q.url.startswith(api+'/rest/v1/')
@@ -45,9 +46,10 @@ def test():
    r.fulfill(status=status,json=result,headers={'Access-Control-Allow-Origin':'*'})
   t.route('**/*',handle)
   t.goto(origin+'/')
+  if case=='normalized':t.locator('#profileEntry').evaluate("a=>a.href='./profiles/'")
   t.click('#profileEntry')
   t.fill('#email',email)
-  if case=='valid':
+  if case in ['valid','normalized']:
    labels=set()
    for l in ['en','pt-BR','it','es','de','fr']:
     t.select_option('#locale',l)
@@ -55,20 +57,25 @@ def test():
    assert len(labels)==6
   t.click('#google')
   t.wait_for_url(api+'/auth/v1/authorize**')
+  if case=='lost':
+   t.goto(origin+'/')
+   t.evaluate("sessionStorage.clear()")
   if case=='expired':
    t.goto(origin+'/')
    t.evaluate("let k='tracker.pkce.v1';sessionStorage.setItem(k,JSON.stringify({...JSON.parse(sessionStorage.getItem(k)),at:0}))")
-  ret=callback+('?error=access_denied' if case=='denied' else '?code='+'a'*36)
+  ret=(origin+'/profiles/' if case=='normalized' else callback)+('?error=access_denied' if case=='denied' else '?code='+'a'*36)
   t.goto(ret)
   t.wait_for_function("!location.search&&!location.hash")
-  if case=='valid':
+  if case in ['valid','normalized']:
    t.wait_for_selector('#tracker')
    assert t.input_value('#stock')=='72'
   else:
    t.wait_for_selector('#login')
    t.locator('body[data-ready=yes]').wait_for(state='attached')
    assert not t.is_visible('#profile')
-   if case in ['denied','expired']:assert len(calls)==1
+   category={'lost':'G08','expired':'G10','denied':'G07','exchange':'G12','wrongmail':'G13','unverified':'G13','absent':'G14','wrongid':'G14'}[case]
+   assert category in t.inner_text('#status'),category
+   if case in ['denied','expired','lost']:assert len(calls)==1
   assert t.evaluate("!sessionStorage.getItem('tracker.pkce.v1')&&!JSON.stringify([localStorage,sessionStorage]).includes('fake-')")
   count=len(calls)
   t.goto(ret)
