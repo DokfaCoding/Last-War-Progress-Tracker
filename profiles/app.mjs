@@ -3,6 +3,96 @@ const $=id=>document.getElementById(id);
 if(location.origin!=='http://127.0.0.1:4173'||!window.trackerProfiles?.key)throw Error('Local lab only');
 const {api}=window.trackerProfiles;
 
+// Supabase owns the upstream Google state. The app binds the single-use
+// Supabase code to this tab by S256, the fixed return URI and an email digest.
+const googlePath='/profiles/index.html', flowKey='tracker.pkce.v1';
+const googleMessages={
+ fr:['Continuer avec Google','Connexion Google refusée, annulée ou expirée. Vérifiez le compte invité et réessayez.','Retour Google. Ressaisissez la clé publiable et la même adresse invitée.'],
+ en:['Continue with Google','Google sign-in declined, cancelled or expired. Check the invited account and retry.','Enter the publishable key and the same invited email again.'],
+ es:['Continuar con Google','Acceso rechazado, cancelado o caducado. Comprueba la cuenta invitada y vuelve a intentarlo.','Introduce de nuevo la clave publicable y el mismo correo invitado.'],
+ 'pt-BR':['Continuar com Google','Acesso negado, cancelado ou expirado. Verifique a conta convidada e tente novamente.','Insira novamente a chave publicável e o mesmo e-mail convidado.'],
+ it:['Continua con Google','Accesso negato, annullato o scaduto. Controlla il tuo account invitato e riprova.','Inserisci di nuovo la chiave pubblicabile e la stessa email invitata.'],
+ de:['Weiter mit Google','Anmeldung abgelehnt, abgebrochen oder abgelaufen. Eingeladenes Konto prüfen und erneut versuchen.','Öffentlichen Schlüssel und dieselbe eingeladene E-Mail-Adresse erneut eingeben.']
+};
+const googleText=()=>googleMessages[$('locale').value]||googleMessages.fr;
+const encode64=b=>btoa(String.fromCharCode(...new Uint8Array(b))).replaceAll('+','-').replaceAll('/','_').replace(/=+$/,'');
+const digest=async s=>encode64(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(s)));
+const canon=s=>typeof s==='string'?s.trim().toLowerCase():'';
+const fresh=f=>f && Number.isSafeInteger(f.at) && Date.now()>=f.at && Date.now()-f.at<300000;
+let pendingGoogle=null;
+function takeReturn(){
+  const url=new URL(location.href);
+  const returning=!!(url.search||url.hash);
+  if(returning)history.replaceState(null,'',url.pathname);
+  try {
+    const raw=sessionStorage.getItem(flowKey);
+    sessionStorage.removeItem(flowKey);
+    if(!returning)return false;
+    const f=JSON.parse(raw);
+    const codes=url.searchParams.getAll('code');
+    if(url.pathname!==googlePath||url.hash||url.searchParams.has('error')||url.searchParams.has('error_code')||
+       codes.length!==1||!/^[-A-Za-z0-9._~]{16,512}$/.test(codes[0])||!fresh(f)||
+       !/^[-A-Za-z0-9_]{43}$/.test(f.verifier)||!Object.hasOwn(googleMessages,f.locale))return true;
+    $('locale').value=f.locale;
+    pendingGoogle={...f,code:codes[0]};
+    setTimeout(()=>{if(pendingGoogle){pendingGoogle=null;$('status').textContent=googleText()[1]}},300000-(Date.now()-f.at));
+  }catch{return returning}
+  return returning;
+}
+const returningGoogle=takeReturn();
+async function beginGoogle(){
+  const email=canon($('email').value);
+  $('password').value='';
+  if(!navigator.onLine||!email||!$('email').checkValidity()||location.pathname!==googlePath){
+    $('status').textContent=googleText()[1];return;
+  }
+  revoke();
+  const verifier=encode64(crypto.getRandomValues(new Uint8Array(32)));
+  const challenge=await digest(verifier);
+  const dest=new URL('auth/v1/authorize',api);
+  dest.search=new URLSearchParams({provider:'google',redirect_to:location.origin+googlePath,
+    scopes:'openid profile email',code_challenge:challenge,code_challenge_method:'s256',prompt:'select_account'});
+  sessionStorage.setItem(flowKey,JSON.stringify({verifier,expected:await digest(verifier+email),at:Date.now(),locale:$('locale').value}));
+  try{location.assign(dest.href)}catch{sessionStorage.removeItem(flowKey);throw Error()}
+}
+async function finishGoogle(){
+  const f=pendingGoogle;
+  pendingGoogle=null;
+  let access='';
+  try{
+    if(!fresh(f)||!navigator.onLine)throw Error();
+    const session=await auth('token?grant_type=pkce',{auth_code:f.code,code_verifier:f.verifier});
+    access=session.access_token;
+    if(!access||!session.user?.id)throw Error();
+    const u=await request('auth/v1/user','GET',undefined,access);
+    const mail=canon(u.email);
+    if(!mail||!u.email_confirmed_at||u.is_anonymous||u.id!==session.user.id||
+       canon(session.user.email)!==mail||await digest(f.verifier+mail)!==f.expected||
+       !u.identities?.some(i=>i.provider==='google'&&i.identity_data?.email_verified===true&&canon(i.identity_data.email)===mail))
+      throw Error();
+    const remote=adapter(access,u.id),read=remote.read;
+    // The owner-only RLS row is mandatory, including on later resync.
+    remote.read=async signal=>{
+      const row=await read(signal);
+      if(!row||row.user_id!==u.id)throw Error('identity-changed');
+      return row;
+    };
+    await engine.connect(remote);
+    remember(u.id);
+    token=access;mode='account';render();
+  }catch{
+    if(access)try{await auth('logout?scope=local',undefined,access)}catch{}
+    home(googleText()[1]);
+  }
+}
+addEventListener('pageshow',ev=>{
+  if(ev.persisted){
+    sessionStorage.removeItem(flowKey);
+    pendingGoogle=null;
+    if(mode==='entry')home(googleText()[1]);
+  }
+});
+
 const empty=()=>({version:1,heroes:[],stock:0});
 const guestRecord=()=>JSON.parse(localStorage.getItem(progressKey)??'null');
 const guest=()=>checkPayload(guestRecord()??empty());
@@ -239,6 +329,7 @@ function translate(){
   document.querySelector('#work p').textContent=panel[20];
   document.querySelector('#conflict h2').textContent=panel[21];
   words=labels[$('locale').value].split('|');
+  words[19]=googleText()[0];
   ['draftNotice','signup','resume','recover','resumeRecovery','invite','code','newPassword','confirm','cancel',
     null,null,null,null,null,'login','email','password','guest','google'].forEach((id,i)=>{
       if(!id)return;
@@ -297,6 +388,7 @@ async function verify(){
   home(words[{signup:12,recovery:13,invite:14}[pending]]);
 }
 const actions={
+  google:beginGoogle,
   resumeLocal(){
     const saved=available();
     if(navigator.onLine||!saved||store.get(saved.id)?.owner!==saved.id)throw Error('locked');
@@ -331,18 +423,6 @@ const actions={
   login:()=>emailFlow('login'),signup:()=>emailFlow('signup'),recover:()=>emailFlow('recover'),
   invite:()=>emailFlow('invite'),resumeRecovery:()=>emailFlow('resumeRecovery'),
   resume:()=>emailFlow('resume'),confirm:verify,cancel:()=>home(),
-  async google(){
-    const options={provider:'google',options:{redirectTo:location.origin+'/lab/callback',scopes:'openid email profile'}};
-    // No SDK, external navigation, token or session in the simulation.
-    const simulation={signInWithOAuth({provider,options}){
-      const target=new URL('auth/v1/authorize',api);
-      target.search=new URLSearchParams({provider,redirect_to:options.redirectTo,scopes:options.scopes});
-      return {data:{url:target.href},error:null};
-    }};
-    const {data}=await simulation.signInWithOAuth(options);
-    if(new URL(data.url).searchParams.get('provider')!=='google')throw Error();
-    home('Simulation Google terminée. Aucune connexion réelle.');
-  },
   backup(){backedUp=JSON.stringify(guest());download('invite',backedUp)},
   blank:()=>stage(empty()),
   copy(){
@@ -442,5 +522,6 @@ addEventListener('online',()=>{
   if(mode==='account'&&token)run(sync);
 });
 home();
-if(!navigator.onLine&&available())run(actions.resumeLocal);
+if(returningGoogle){if(pendingGoogle)run(finishGoogle);else $('status').textContent=googleText()[1]}
+else if(!navigator.onLine&&available())run(actions.resumeLocal);
 else if(!available())localStorage.removeItem(deviceKey);
