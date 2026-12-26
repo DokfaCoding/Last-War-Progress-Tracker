@@ -2,6 +2,14 @@ import {ProfileSync,checkPayload} from './engine.mjs';
 const $=id=>document.getElementById(id);
 if(!window.trackerProfiles?.key)throw Error('Accounts disabled');
 const {api,base,pages,signup,google}=window.trackerProfiles;
+// Scope the panel itself. This cannot isolate storage from sibling Pages apps.
+if(pages){
+  window.opener=null;
+  const policy=document.createElement('meta');
+  policy.httpEquiv='Content-Security-Policy';
+  policy.content="default-src 'none'; script-src "+location.origin+base+"profiles/; frame-src "+location.origin+base+"index.html; connect-src "+api+"; style-src 'unsafe-inline'; form-action 'none'; base-uri 'none'";
+  document.head.append(policy);
+}
 const ns=pages?'lwpt.pages.':'lab.';
 $('labNotice').hidden=pages;
 $('google').hidden=!google;
@@ -12,12 +20,12 @@ $('invite').hidden=pages&&signup;
 // Supabase code to this tab by S256, the fixed return URI and an email digest.
 const googlePath=base+'profiles/index.html', flowKey=pages?'lwpt.pages.pkce.v1':'tracker.pkce.v1';
 const googleMessages={
- fr:['Continuer avec Google','Connexion Google refusée, annulée ou expirée. Vérifiez le compte invité et réessayez.','Retour Google. Ressaisissez la clé publiable et la même adresse invitée.'],
- en:['Continue with Google','Google sign-in declined, cancelled or expired. Check the invited account and retry.','Enter the publishable key and the same invited email again.'],
- es:['Continuar con Google','Acceso rechazado, cancelado o caducado. Comprueba la cuenta invitada y vuelve a intentarlo.','Introduce de nuevo la clave publicable y el mismo correo invitado.'],
- 'pt-BR':['Continuar com Google','Acesso negado, cancelado ou expirado. Verifique a conta convidada e tente novamente.','Insira novamente a chave publicável e o mesmo e-mail convidado.'],
- it:['Continua con Google','Accesso negato, annullato o scaduto. Controlla il tuo account invitato e riprova.','Inserisci di nuovo la chiave pubblicabile e la stessa email invitata.'],
- de:['Weiter mit Google','Anmeldung abgelehnt, abgebrochen oder abgelaufen. Eingeladenes Konto prüfen und erneut versuchen.','Öffentlichen Schlüssel und dieselbe eingeladene E-Mail-Adresse erneut eingeben.']
+ fr:['Continuer avec Google','Connexion Google refusée, annulée ou expirée. Vérifiez le compte et réessayez.'],
+ en:['Continue with Google','Google sign-in declined, cancelled or expired. Check your account and retry.'],
+ es:['Continuar con Google','Acceso rechazado, cancelado o caducado. Comprueba la cuenta y vuelve a intentarlo.'],
+ 'pt-BR':['Continuar com Google','Acesso negado, cancelado ou expirado. Verifique a conta e tente novamente.'],
+ it:['Continua con Google','Accesso negato, annullato o scaduto. Controlla il tuo account e riprova.'],
+ de:['Weiter mit Google','Anmeldung abgelehnt, abgebrochen oder abgelaufen. Konto prüfen und erneut versuchen.']
 };
 const googleText=()=>googleMessages[$('locale').value]||googleMessages.fr;
 const encode64=b=>btoa(String.fromCharCode(...new Uint8Array(b))).replaceAll('+','-').replaceAll('/','_').replace(/=+$/,'');
@@ -132,8 +140,12 @@ const guest=()=>checkPayload(guestRecord()??empty());
 let loadedProfile=false;
 let owner='',frame=null,buffer=null,extraWrite;
 const progressKey='rain.hero.progress.v1', resumeKey=ns+'tab';
-const extras=()=>mode==='guest'?Object.fromEntries(Object.keys(localStorage).filter(allowed).map(k=>[k,localStorage.getItem(k)])):engine.snapshot()?.local??{};
-const allowed=k=>['rain.hero.language.v1','lwpt-appearance-v1','rain.hero.portraits.v1'].includes(k)||k.startsWith('lwpt.guide.v1.');
+const localKeys=new Set(['rain.hero.language.v1','lwpt-appearance-v1','rain.hero.portraits.v1',
+  ...'dashboard squads history heroes gear drone gorilla armament resources vs rules'.split(' ').map(id=>'lwpt.guide.v1.'+id)]);
+const allowed=k=>localKeys.has(k);
+const extras=()=>mode==='guest'
+  ?Object.fromEntries([...localKeys].map(k=>[k,localStorage.getItem(k)]).filter(([,v])=>v!==null))
+  :engine.snapshot()?.local??{};
 // Append-only recovery copies, never transmitted to the REST adapter.
 async function recovery(draft){
   const partition=mode==='guest'?'guest':'account.'+owner;
@@ -199,12 +211,13 @@ function openTracker(){
   loadedProfile=!!(value.heroes.length||value.resources||value.squads);
   if(loadedProfile)buffer[progressKey]=JSON.stringify(value);
   window.labStore=Object.freeze({
-    getItem:k=>buffer[k]??null,
+    getItem:k=>k===progressKey||allowed(k)?buffer[k]??null:null,
     setItem(k,v){if(k===progressKey||allowed(k))buffer[k]=String(v)},
     removeItem(k){delete buffer[k]}
   });
   frame=document.createElement('iframe');
-  frame.title='Tracker local';
+  frame.title=msg.heading;
+  frame.referrerPolicy='no-referrer';
 
   frame.src='../index.html';
   $('mount').replaceChildren(frame);
@@ -230,7 +243,7 @@ function view(id,text){
   for(const name of ['entry','verify','profile','work'])$(name).hidden=name!==id;
   $('status').textContent=text;
 }
-function home(message='Choisis ton mode de jeu.'){
+function home(message=msg.choose){
   closeFrame();
   engine.logout();
   mode='entry'; token='';pending='';address='';ticket=null;backedUp=null;
@@ -291,7 +304,7 @@ function render(){
   $('stock').parentElement.hidden=pages;
   $('stock').readOnly=!signed;
   ticket=signed?engine.editTicket():null;
-  $('title').textContent=signed&&!token?trustWords[2]:signed?'Mon compte':'Invité · cet appareil';
+  $('title').textContent=signed&&!token?trustWords[2]:signed?msg.account:msg.guest;
   $('restoreBox').hidden=!signed||!!conflict||!record||Object.keys(extras()).length>0;
   $('empty').hidden=!!record;
   $('editor').hidden=!record;
@@ -301,8 +314,8 @@ function render(){
   $('conflict').hidden=!conflict;
   $('stock').disabled=$('save').disabled=$('sync').disabled=conflict;
   $('remote').hidden=!record?.conflict;
-  const summary=p=>p?'Serveur de jeu '+(p.server??'—')+' · '+p.stock+' médailles':'absent';
-  $('difference').textContent=conflict?'Ici : '+summary(record.payload)+' / En ligne : '+summary(record.conflict?.payload):'';
+  const summary=p=>p?[msg.server,p.server??'—','·',p.stock,msg.unit].join(' '):msg.missing;
+  $('difference').textContent=conflict?msg.here+' · '+summary(record.payload)+' / '+msg.online+' · '+summary(record.conflict?.payload):'';
   view('profile',panel[!signed?18:conflict?14:!record?15:record.dirty?16:token?17:19]);
 }
 async function sync(){
@@ -327,14 +340,14 @@ function download(name,value){
   link.href=URL.createObjectURL(new Blob([value],{type:'application/json'}));
   link.download=name+'.json';link.click();setTimeout(()=>URL.revokeObjectURL(link.href),1000);
 }
-// Draft strings restricted to the isolated authentication flow.
+// Labels for password and one-time email verification.
 const labels={
- fr:'Le code ne remplace pas le mot de passe.|Créer un compte|Confirmer mon adresse|Mot de passe oublié|Saisir un code de récupération|Accepter une invitation|Code reçu par e-mail|Nouveau mot de passe|Valider le code|Retour|Consulte ta boîte de réception.|Code invalide ou expiré.|Adresse confirmée.|Mot de passe remplacé.|Invitation acceptée.|Se connecter|Adresse e-mail|Mot de passe|Continuer en invité|Google · simulation locale',
- en:'The code does not replace your password.|Create account|Confirm my email|Forgot password|Enter recovery code|Accept invitation|Email code|New password|Verify code|Back|Check e-mail.|Invalid or expired code.|Email confirmed.|Password changed.|Invitation accepted.|Sign in|Email|Password|Continue as guest|Google · local simulation',
- es:'El código no sustituye la contraseña.|Crear cuenta|Confirmar correo|Olvidé mi contraseña|Introducir código de recuperación|Aceptar invitación|Código por correo|Nueva contraseña|Verificar código|Volver|Consulta e-mail.|Código incorrecto o caducado.|Correo confirmado.|Contraseña cambiada.|Invitación aceptada.|Iniciar sesión|Correo electrónico|Contraseña|Continuar como invitado|Google · simulación local',
- 'pt-BR':'O código não substitui a senha.|Criar conta|Confirmar e-mail|Esqueci a senha|Inserir código de recuperação|Aceitar convite|Código por e-mail|Nova senha|Verificar código|Voltar|Confira o e-mail.|Código inválido ou expirado.|E-mail confirmado.|Senha alterada.|Convite aceito.|Entrar|E-mail|Senha|Continuar como convidado|Google · simulação local',
- it:'Il codice non sostituisce la password.|Crea account|Conferma email|Password dimenticata|Inserisci codice di recupero|Accetta invito|Codice via email|Nuova password|Verifica codice|Indietro|Controlla e-mail.|Codice non valido o scaduto.|Email confermata.|Password cambiata.|Invito accettato.|Accedi|Email|Password|Continua come ospite|Google · simulazione locale',
- de:'Der Code ersetzt das Passwort nicht.|Konto erstellen|E-Mail bestätigen|Passwort vergessen|Wiederherstellungscode eingeben|Einladung annehmen|Code aus der E-Mail|Neues Passwort|Code prüfen|Zurück|e-mail prüfen.|Code ungültig oder abgelaufen.|E-Mail bestätigt.|Passwort geändert.|Einladung angenommen.|Anmelden|E-Mail|Passwort|Als Gast fortfahren|Google · lokale Simulation'
+ fr:'Le code ne remplace pas le mot de passe.|Créer un compte|Confirmer mon adresse|Mot de passe oublié|Saisir un code de récupération|Accepter une invitation|Code reçu par e-mail|Nouveau mot de passe|Valider le code|Retour|Consulte ta boîte de réception.|Code invalide ou expiré.|Adresse confirmée.|Mot de passe remplacé.|Invitation acceptée.|Se connecter|Adresse e-mail|Mot de passe|Continuer en invité|Google',
+ en:'The code does not replace your password.|Create account|Confirm my email|Forgot password|Enter recovery code|Accept invitation|Email code|New password|Verify code|Back|Check e-mail.|Invalid or expired code.|Email confirmed.|Password changed.|Invitation accepted.|Sign in|Email|Password|Continue as guest|Google',
+ es:'El código no sustituye la contraseña.|Crear cuenta|Confirmar correo|Olvidé mi contraseña|Introducir código de recuperación|Aceptar invitación|Código por correo|Nueva contraseña|Verificar código|Volver|Consulta e-mail.|Código incorrecto o caducado.|Correo confirmado.|Contraseña cambiada.|Invitación aceptada.|Iniciar sesión|Correo electrónico|Contraseña|Continuar como invitado|Google',
+ 'pt-BR':'O código não substitui a senha.|Criar conta|Confirmar e-mail|Esqueci a senha|Inserir código de recuperação|Aceitar convite|Código por e-mail|Nova senha|Verificar código|Voltar|Confira o e-mail.|Código inválido ou expirado.|E-mail confirmado.|Senha alterada.|Convite aceito.|Entrar|E-mail|Senha|Continuar como convidado|Google',
+ it:'Il codice non sostituisce la password.|Crea account|Conferma email|Password dimenticata|Inserisci codice di recupero|Accetta invito|Codice via email|Nuova password|Verifica codice|Indietro|Controlla e-mail.|Codice non valido o scaduto.|Email confermata.|Password cambiata.|Invito accettato.|Accedi|Email|Password|Continua come ospite|Google',
+ de:'Der Code ersetzt das Passwort nicht.|Konto erstellen|E-Mail bestätigen|Passwort vergessen|Wiederherstellungscode eingeben|Einladung annehmen|Code aus der E-Mail|Neues Passwort|Code prüfen|Zurück|e-mail prüfen.|Code ungültig oder abgelaufen.|E-Mail bestätigt.|Passwort geändert.|Einladung angenommen.|Anmelden|E-Mail|Passwort|Als Gast fortfahren|Google'
 };
 const panelKeys='tracker blank backup copy save sync export remote rescue logout draft accept discard'.split(' ');
 const panels={
@@ -354,8 +367,221 @@ const trustLabels={
  it:'Dispositivo personale fidato. Chiunque potrà aprire il profilo offline senza codice. Evita sui dispositivi condivisi.|Revoca la fiducia e blocca|Solo locale · accedi di nuovo',
  de:'Diesem privaten Gerät vertrauen. Jeder kann das Profil offline ohne Code öffnen. Nicht auf gemeinsam genutzten Geräten verwenden.|Vertrauen entziehen und sperren|Nur lokal · erneut anmelden'
 };
-let words;
+const messages={
+  "fr": {
+    "heading": "Ma progression",
+    "resumeLocal": "Reprendre la session locale de cet onglet",
+    "device": "Sur cet appareil uniquement. Aucun compte requis.",
+    "emailHeading": "Par e-mail",
+    "empty": "Ce compte est vide. Crée un profil ou copie ton invité. L’original reste sur cet appareil.",
+    "extras": "Exporter les préférences et portraits locaux",
+    "restore": "Charger une copie locale sur cet appareil vierge",
+    "prefs": "Les portraits et préférences restent sur cet appareil. Le JSON du jeu est séparé.",
+    "medals": "Médailles",
+    "paused": "Écriture suspendue. Exporte les deux versions avant de choisir.",
+    "choose": "Choisis ton mode de jeu.",
+    "account": "Mon compte",
+    "guest": "Invité sur cet appareil",
+    "server": "Serveur",
+    "unit": "médailles",
+    "missing": "absent",
+    "here": "Ici",
+    "online": "En ligne",
+    "noDraft": "Aucun brouillon hors limite pour ce profil.",
+    "backup": "Copie de secours locale enregistrée. Limite dépassée, synchronisation suspendue pour ce brouillon.",
+    "locked": "Profil verrouillé ici. Révocation distante non confirmée.",
+    "expired": "Session expirée. Reconnecte-toi.",
+    "unsaved": "Non enregistré. Exporte le brouillon avant de quitter.",
+    "waiting": "Copie locale en attente. Vérifie la connexion avant de synchroniser.",
+    "failed": "Opération non confirmée. Vérifie la saisie ou la connexion.",
+    "draftFailed": "Échec de sauvegarde du brouillon.",
+    "closed": "Session locale fermée.",
+    "language": "Langue",
+    "json": "Choisir un fichier JSON",
+    "disabled": "Comptes désactivés."
+  },
+  "en": {
+    "heading": "My progress",
+    "resumeLocal": "Resume this tab’s local session",
+    "device": "Only on this device. No account required.",
+    "emailHeading": "Email sign-in",
+    "empty": "This account is empty. Start fresh or copy your guest profile. The original stays on this device.",
+    "extras": "Export local preferences and portraits",
+    "restore": "Load a local copy on this new device",
+    "prefs": "Portraits and preferences stay on this device. Game JSON is separate.",
+    "medals": "Medals",
+    "paused": "Saving paused. Export both versions before choosing.",
+    "choose": "Choose how to play.",
+    "account": "My account",
+    "guest": "Guest on this device",
+    "server": "Server",
+    "unit": "medals",
+    "missing": "missing",
+    "here": "Here",
+    "online": "Online",
+    "noDraft": "No oversized drafts for this profile.",
+    "backup": "Local backup saved. This draft exceeds the limit and cannot sync.",
+    "locked": "Profile locked here. Remote sign-out unconfirmed.",
+    "expired": "Session expired. Sign in again.",
+    "unsaved": "Not saved. Export your draft before leaving.",
+    "waiting": "Local copy pending. Check your connection before syncing.",
+    "failed": "Action unconfirmed. Check your input or connection.",
+    "draftFailed": "Could not save the draft.",
+    "closed": "Local session closed.",
+    "language": "Language",
+    "json": "Select a JSON file",
+    "disabled": "Accounts disabled."
+  },
+  "es": {
+    "heading": "Mi progreso",
+    "resumeLocal": "Reanudar la sesión local de esta pestaña",
+    "device": "Solo en este dispositivo. No necesitas cuenta.",
+    "emailHeading": "Por correo electrónico",
+    "empty": "Cuenta vacía. Crea un perfil o copia el de invitado. El original seguirá en este dispositivo.",
+    "extras": "Exportar preferencias y retratos locales",
+    "restore": "Cargar una copia local en este dispositivo nuevo",
+    "prefs": "Los retratos y las preferencias se quedan aquí. El JSON del juego va por separado.",
+    "medals": "Medallas",
+    "paused": "Guardado en pausa. Exporta ambas versiones antes de elegir.",
+    "choose": "Elige cómo jugar.",
+    "account": "Mi cuenta",
+    "guest": "Invitado en este dispositivo",
+    "server": "Servidor",
+    "unit": "medallas",
+    "missing": "ausente",
+    "here": "Aquí",
+    "online": "En línea",
+    "noDraft": "No hay borradores que superen el límite.",
+    "backup": "Copia local guardada. Este borrador supera el límite y no se sincronizará.",
+    "locked": "Perfil bloqueado aquí. Cierre remoto sin confirmar.",
+    "expired": "Sesión caducada. Vuelve a iniciar sesión.",
+    "unsaved": "Sin guardar. Exporta el borrador antes de salir.",
+    "waiting": "Copia local pendiente. Comprueba la conexión antes de sincronizar.",
+    "failed": "Operación sin confirmar. Revisa los datos o la conexión.",
+    "draftFailed": "No se pudo guardar el borrador.",
+    "closed": "Sesión local cerrada.",
+    "language": "Idioma",
+    "json": "Elegir archivo JSON",
+    "disabled": "Cuentas desactivadas."
+  },
+  "pt-BR": {
+    "heading": "Meu progresso",
+    "resumeLocal": "Retomar a sessão local desta aba",
+    "device": "Somente neste dispositivo. Não precisa de conta.",
+    "emailHeading": "Por e-mail",
+    "empty": "Conta vazia. Crie um perfil ou copie o de convidado. O original fica neste dispositivo.",
+    "extras": "Exportar preferências e retratos locais",
+    "restore": "Carregar uma cópia local neste dispositivo novo",
+    "prefs": "Os retratos e as preferências ficam aqui. O JSON do jogo é separado.",
+    "medals": "Medalhas",
+    "paused": "Gravação suspensa. Exporte as duas versões antes de escolher.",
+    "choose": "Escolha como jogar.",
+    "account": "Minha conta",
+    "guest": "Convidado neste dispositivo",
+    "server": "Servidor",
+    "unit": "medalhas",
+    "missing": "ausente",
+    "here": "Aqui",
+    "online": "Online",
+    "noDraft": "Nenhum rascunho acima do limite.",
+    "backup": "Cópia local salva. Este rascunho excede o limite e não será sincronizado.",
+    "locked": "Perfil bloqueado aqui. Saída remota não confirmada.",
+    "expired": "Sessão expirada. Entre novamente.",
+    "unsaved": "Não salvo. Exporte o rascunho antes de sair.",
+    "waiting": "Cópia local pendente. Verifique a conexão antes de sincronizar.",
+    "failed": "Ação não confirmada. Verifique os dados ou a conexão.",
+    "draftFailed": "Não foi possível salvar o rascunho.",
+    "closed": "Sessão local encerrada.",
+    "language": "Idioma",
+    "json": "Escolher arquivo JSON",
+    "disabled": "Contas desativadas."
+  },
+  "it": {
+    "heading": "I miei progressi",
+    "resumeLocal": "Riprendi la sessione locale di questa scheda",
+    "device": "Solo su questo dispositivo. Nessun account necessario.",
+    "emailHeading": "Via email",
+    "empty": "Account vuoto. Crea un profilo o copia quello ospite. L’originale resta sul dispositivo.",
+    "extras": "Esporta preferenze e ritratti locali",
+    "restore": "Carica una copia locale su questo nuovo dispositivo",
+    "prefs": "Ritratti e preferenze restano qui. Il JSON di gioco è separato.",
+    "medals": "Medaglie",
+    "paused": "Salvataggio sospeso. Esporta entrambe le versioni prima di scegliere.",
+    "choose": "Scegli come giocare.",
+    "account": "Il mio account",
+    "guest": "Ospite su questo dispositivo",
+    "server": "Server",
+    "unit": "medaglie",
+    "missing": "assente",
+    "here": "Qui",
+    "online": "Online",
+    "noDraft": "Nessuna bozza oltre il limite.",
+    "backup": "Copia locale salvata. La bozza supera il limite e non sarà sincronizzata.",
+    "locked": "Profilo bloccato qui. Disconnessione remota non confermata.",
+    "expired": "Sessione scaduta. Accedi di nuovo.",
+    "unsaved": "Modifiche non salvate. Esporta la bozza prima di uscire.",
+    "waiting": "Copia locale in attesa. Controlla la connessione prima di sincronizzare.",
+    "failed": "Operazione non confermata. Controlla i dati o la connessione.",
+    "draftFailed": "Impossibile salvare la bozza.",
+    "closed": "Sessione locale chiusa.",
+    "language": "Lingua",
+    "json": "Scegli file JSON",
+    "disabled": "Account disattivati."
+  },
+  "de": {
+    "heading": "Mein Fortschritt",
+    "resumeLocal": "Lokale Sitzung in diesem Tab fortsetzen",
+    "device": "Nur auf diesem Gerät. Kein Konto erforderlich.",
+    "emailHeading": "Per E-Mail",
+    "empty": "Dieses Konto ist leer. Erstelle ein Profil oder kopiere das Gastprofil. Das Original bleibt auf diesem Gerät.",
+    "extras": "Lokale Einstellungen und Porträts exportieren",
+    "restore": "Lokale Kopie auf diesem neuen Gerät laden",
+    "prefs": "Porträts und Einstellungen bleiben hier. Die JSON-Datei des Spiels ist separat.",
+    "medals": "Medaillen",
+    "paused": "Speichern pausiert. Exportiere vor der Auswahl beide Versionen.",
+    "choose": "Wähle den Spielmodus.",
+    "account": "Mein Konto",
+    "guest": "Gast auf diesem Gerät",
+    "server": "Server",
+    "unit": "Medaillen",
+    "missing": "fehlt",
+    "here": "Hier",
+    "online": "Online",
+    "noDraft": "Keine zu großen Entwürfe vorhanden.",
+    "backup": "Lokale Kopie gespeichert. Dieser Entwurf ist zu groß für die Synchronisierung.",
+    "locked": "Profil hier gesperrt. Fernabmeldung nicht bestätigt.",
+    "expired": "Sitzung abgelaufen. Melde dich erneut an.",
+    "unsaved": "Nicht gespeichert. Exportiere den Entwurf vor dem Verlassen.",
+    "waiting": "Lokale Kopie ausstehend. Prüfe vor der Synchronisierung die Verbindung.",
+    "failed": "Aktion nicht bestätigt. Prüfe die Eingabe oder Verbindung.",
+    "draftFailed": "Entwurf konnte nicht gespeichert werden.",
+    "closed": "Lokale Sitzung geschlossen.",
+    "language": "Sprache",
+    "json": "JSON-Datei auswählen",
+    "disabled": "Konten deaktiviert."
+  }
+};
+let words,msg;
 function translate(){
+  const previous=msg;
+  msg=messages[$('locale').value];
+  if(previous){
+    const key=Object.keys(previous).find(k=>previous[k]===$('status').textContent);
+    if(key)$('status').textContent=msg[key];
+    if($('status').textContent.startsWith(googleMessages[document.documentElement.lang][1]))$('status').textContent=googleFailure();
+    const i=words.indexOf($('status').textContent);
+    if(i>=0)$('status').textContent=labels[$('locale').value].split('|')[i];
+  }
+  document.title=msg.heading;
+  for(const [selector,key] of Object.entries({
+    'h1':'heading','#resumeLocal':'resumeLocal','#entry>small:last-of-type':'device',
+    '#entry h2':'emailHeading','#empty p':'empty','#extras':'extras',
+    '#editor>small':'prefs','#conflict p:not([id])':'paused'
+  }))document.querySelector(selector).textContent=msg[key];
+  $('restoreBox').firstChild.nodeValue=msg.restore;
+  $('restore').setAttribute('aria-label',msg.json);
+  $('stock').parentNode.firstChild.nodeValue=msg.medals;
+  $('locale').setAttribute('aria-label',msg.language);
   document.documentElement.lang=$('locale').value;
   trustWords=trustLabels[$('locale').value].split('|');
   $('trustText').textContent=trustWords[0];
@@ -374,6 +600,14 @@ function translate(){
       if(el.tagName==='INPUT')el.parentNode.firstChild.nodeValue=words[i];
       else el.textContent=words[i];
     });
+}
+if(pages&&!pendingGoogle){
+  let lang=localStorage.getItem('rain.hero.language.v1');
+  if(!lang||lang==='auto'){
+    lang=[...navigator.languages,navigator.language].map(t=>t.toLowerCase().split(/[-_]/)[0])
+      .map(t=>t==='pt'?'pt-BR':t).find(t=>Object.hasOwn(messages,t))||'en';
+  }
+  if(Object.hasOwn(messages,lang))$('locale').value=lang;
 }
 $('locale').onchange=translate;
 translate();
@@ -445,7 +679,7 @@ const actions={
   async rescue(){
     const drafts=await recovery();
     if(drafts.length)download('secours',JSON.stringify(drafts));
-    else $('status').textContent='Aucun brouillon hors limite pour ce profil.';
+    else $('status').textContent=msg.noDraft;
   },
   async accept(){
     if(loadedProfile&&!frame.contentWindow.labLoaded)throw Error('invalid-profile');
@@ -455,7 +689,7 @@ const actions={
     catch(e){
       if(!frame || (e.message!=='oversize' && e.name!=='QuotaExceededError'))throw e;
       await recovery({payload,local});
-      $('status').textContent='Copie de secours locale enregistrée. Limite dépassée, synchronisation suspendue pour ce brouillon.';
+      $('status').textContent=msg.backup;
     }
   },
   login:()=>emailFlow('login'),signup:()=>emailFlow('signup'),recover:()=>emailFlow('recover'),
@@ -481,7 +715,7 @@ const actions={
     const previous=token;
     forget();home();
     if(previous)try{await auth('logout?scope=local',undefined,previous)}
-    catch{$('status').textContent='Profil verrouillé ici. Révocation distante non confirmée.'}
+    catch{$('status').textContent=msg.locked}
   }
 };
 async function run(action){
@@ -494,10 +728,10 @@ async function run(action){
   catch(e){
     if(e.message==='otp')$('status').textContent=words[11];
     else if(e.code==='UNAUTHORIZED'||e.message==='locked'||e.message==='identity-changed'){
-      lockProfile('Session expirée. Reconnecte-toi.');
-    }else if(frame)$('status').textContent='Non enregistré. Exporte le brouillon avant de quitter.';
-    else if(mode==='account'&&engine.snapshot()?.dirty)$('status').textContent='Copie locale en attente. Vérifie la connexion avant de synchroniser.';
-    else $('status').textContent='Opération non confirmée. Vérifie la saisie ou la connexion.';
+      lockProfile(msg.expired);
+    }else if(frame)$('status').textContent=msg.unsaved;
+    else if(mode==='account'&&engine.snapshot()?.dirty)$('status').textContent=msg.waiting;
+    else $('status').textContent=msg.failed;
   } finally {
     busy=false;document.body.dataset.ready='yes';
     $('copy').disabled=!backedUp||!$('consent').checked;
@@ -542,7 +776,7 @@ function lockProfile(message){
   try {
     if(mode==='account' && frame && frame.contentWindow.labSnapshot){
       const draft=working();
-      recovery(draft).catch(()=>{ $('status').textContent='Échec de sauvegarde du brouillon.'; });
+      recovery(draft).catch(()=>{ $('status').textContent=msg.draftFailed; });
     }
   } finally {
     forget();
@@ -550,7 +784,7 @@ function lockProfile(message){
   }
 }
 function checkAccess(){
-  if(!current())lockProfile('Session locale fermée.');
+  if(!current())lockProfile(msg.closed);
   else if(mode==='account'&&!token&&navigator.onLine)lockProfile(trustWords[2]);
 }
 addEventListener('storage',checkAccess);

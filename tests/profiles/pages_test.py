@@ -51,6 +51,19 @@ def test(browser,case):
         f=t
     else:
         t.click('#profileEntry')
+        if case=='password':
+            headings=set()
+            failures=set()
+            for lang in ['en','es','pt-BR','it','de','fr']:
+                t.select_option('#locale',lang)
+                headings.add(t.inner_text('h1'))
+                t.click('#login')
+                t.wait_for_function("document.querySelector('#status').textContent.length>15")
+                failures.add(t.inner_text('#status'))
+                assert t.evaluate('document.documentElement.scrollWidth<=innerWidth')
+                assert t.locator('#conflict p:not([id])').text_content().strip()
+                assert t.locator('#empty p').text_content().strip()
+            assert len(headings)==len(failures)==6 and not calls
         t.fill('#email',email)
         assert t.is_visible('#signup')==(case in ('new','signup'))
         if case=='password':

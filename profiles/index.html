@@ -1,12 +1,12 @@
 <!doctype html>
 <html lang="fr"><meta charset="utf-8"><meta name="referrer" content="no-referrer"><meta name="viewport" content="width=device-width,initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; frame-src 'self'; worker-src 'self'; script-src 'self'; style-src 'unsafe-inline'; connect-src http://127.0.0.1:54321 https://rkxitpawkrvswktkcmgo.supabase.co; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; frame-src 'self'; worker-src 'self'; script-src 'self'; object-src 'none'; style-src 'unsafe-inline'; connect-src http://127.0.0.1:54321 https://rkxitpawkrvswktkcmgo.supabase.co; base-uri 'none'; form-action 'none'">
 <title>Tracker · Profil</title>
 <style>
 *{box-sizing:border-box}body{background:#101d2a;color:#eff6ff;margin:0;font:16px/1.5 system-ui}
 main{max-width:430px;padding:22px;margin:auto}h1,h2{margin:12px 0;font-size:1.5rem}
 aside,small{color:#acd4e8}section{border:1px solid #43576b;border-radius:16px;padding:16px;background:#192d40;margin:16px 0}
-select,button,input{font:inherit;width:100%;padding:10px;border:1px solid #7896ae;border-radius:9px;margin:5px 0 10px;background:#102133;color:inherit}
+select,button,input{font:inherit;width:100%;overflow-wrap:anywhere;padding:10px;border:1px solid #7896ae;border-radius:9px;margin:5px 0 10px;background:#102133;color:inherit}
 button{background:#274766;cursor:pointer;min-height:46px}button.primary{background:#80dbc8;color:#092735;font-weight:bold}
 button:disabled{opacity:.5}output{display:block;color:#ffdc8e}input[type=checkbox]{width:auto}label{display:block}[hidden]{display:none!important}
 main:has(#work:not([hidden])){max-width:none;padding:0}
@@ -27,7 +27,7 @@ main:has(#work:not([hidden]))>h1{display:none}
 <button id="guest" class="primary">Continuer en invité</button>
 <small>Sur cet appareil uniquement. Aucun compte requis.</small>
 <h2>Par e-mail</h2>
-<label>Adresse e-mail<input id="email" type="email" autocomplete="off" placeholder="nom@example.com"></label>
+<label>Adresse e-mail<input id="email" type="email" autocomplete="off" placeholder="@" ></label>
 <label>Mot de passe<input type="password" id="password" autocomplete="off"></label>
 <label><input id="trust" type="checkbox"><span id="trustText"></span></label>
 <button id="login" class="primary">Se connecter</button>
