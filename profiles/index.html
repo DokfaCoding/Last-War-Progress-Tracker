@@ -34,7 +34,7 @@ button:disabled{opacity:.5}output{display:block;color:#ffdc8e}input[type=checkbo
 </section>
 <section id="verify" hidden>
 <h2 id="purpose"></h2>
-<label>Code reçu dans Mailpit<input id="code" inputmode="numeric" maxlength="6" autocomplete="off"></label>
+<label>Code reçu par e-mail<input id="code" inputmode="numeric" type="text" minlength="6" maxlength="10" pattern="[0-9]{6,10}" autocomplete="one-time-code" required></label>
 <label id="newLabel">Nouveau mot de passe<input type="password" id="newPassword" autocomplete="off"></label>
 <button id="confirm" class="primary">Valider le code</button><button id="cancel">Retour</button>
 </section>

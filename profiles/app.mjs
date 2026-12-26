@@ -271,11 +271,21 @@ async function emailFlow(action){
   $('newLabel').hidden=pending==='signup';
   view('verify',words[10]);
 }
+// Reject oversized or non-numeric pastes before maxlength can clip them.
+$('code').addEventListener('paste',event=>{
+  const input=event.currentTarget;
+  const text=event.clipboardData?.getData('text')??'';
+  if(!/^[0-9]+$/.test(text)||input.value.length-input.selectionEnd+input.selectionStart+text.length>10){
+    event.preventDefault();
+    input.value='';
+    $('status').textContent=words[11];
+  }
+});
 async function verify(){
   const recovery=pending!=='signup';
   const code=$('code').value,password=$('newPassword').value;
   $('code').value=$('newPassword').value='';
-  if(!/^\d{6}$/.test(code)||(recovery&&password.length<8))throw Error();
+  if(!/^[0-9]{6,10}$/.test(code)||(recovery&&password.length<8))throw Error();
   const session=await auth('verify',{type:pending,email:address,token:code});
   if(!session.access_token)throw Error();
   try {
