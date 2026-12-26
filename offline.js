@@ -1,6 +1,11 @@
 /* Local-only installation and storage controls. No player data is sent anywhere. */
 (function () {
   "use strict";
+  if (location.origin === 'http://127.0.0.1:4173' && self === top &&
+      window.localLabKey && !navigator.onLine && localStorage.getItem('lab.trusted.v1')) {
+    location.replace('./experiments/profile-sync/lab/index.html');
+    return;
+  }
   let registration = null, installPrompt = null, failure = false, starting = true;
   let durable = null;
   const standalone = () => window.matchMedia("(display-mode: standalone)").matches || navigator.standalone === true;

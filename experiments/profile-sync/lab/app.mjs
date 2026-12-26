@@ -32,30 +32,43 @@ function closeFrame(){
   $('mount').replaceChildren();
   frame=null;buffer=null;delete window.labStore;
 }
+// Local convenience only. A valid pair is never a cloud credential.
+const deviceKey='lab.trusted.v1', activeKey='lab.active.v1';
+let epoch='';
+function revoke(){
+  localStorage.removeItem(deviceKey);
+  localStorage.removeItem(activeKey);
+}
 function forget(){
-  const prior=JSON.parse(sessionStorage.getItem(resumeKey)??'null');
+  if(!epoch || localStorage.getItem(activeKey)===epoch)revoke();
   sessionStorage.removeItem(resumeKey);
-  if(prior && localStorage.getItem('lab.epoch.'+prior.id)===prior.epoch)
-    localStorage.removeItem('lab.epoch.'+prior.id);
-  owner='';
-  $('resumeLocal').hidden=true;
+  owner=epoch='';
 }
 function available(){
-  const saved=JSON.parse(sessionStorage.getItem(resumeKey)??'null');
-  return saved?.epoch && localStorage.getItem('lab.epoch.'+saved.id)===saved.epoch &&
-    store.get(saved.id)?.owner===saved.id?saved:null;
+  try{
+    const raw=localStorage.getItem(deviceKey);
+    const saved=JSON.parse(raw);
+    if(!saved || typeof saved.id!=='string' || !saved.id ||
+       !/^[0-9a-f-]{36}$/.test(saved.epoch) ||
+       raw!==JSON.stringify({id:saved.id,epoch:saved.epoch}) ||
+       localStorage.getItem(activeKey)!==saved.epoch ||
+       localStorage.getItem('lab.epoch.'+saved.id)!==saved.epoch)return null;
+    return saved;
+  }catch{return null}
 }
 function remember(id){
-  forget();
   owner=id;
-  const epoch=crypto.randomUUID();
-  localStorage.setItem('lab.epoch.'+id,epoch);
-  sessionStorage.setItem(resumeKey,JSON.stringify({id,epoch}));
+  epoch=crypto.randomUUID();
+  localStorage.setItem(activeKey,epoch);
+  if($('trust').checked){
+    localStorage.setItem('lab.epoch.'+id,epoch);
+    localStorage.setItem(deviceKey,JSON.stringify({id,epoch}));
+  }
+  $('trust').checked=false;
 }
 function current(){
-  if(mode!=='account')return true;
-  const saved=JSON.parse(sessionStorage.getItem(resumeKey)??'null');
-  return saved?.id===owner && localStorage.getItem('lab.epoch.'+owner)===saved.epoch;
+  return mode!=='account'||(epoch && localStorage.getItem(activeKey)===epoch &&
+    (token || available()?.id===owner));
 }
 function openTracker(){
   const value=mode==='guest'?guest():engine.snapshot().payload;
@@ -104,7 +117,7 @@ function home(message='Choisis ton mode de jeu.'){
   $('copy').disabled=true;
   $('difference').textContent='';
   $('title').textContent='';
-  $('resumeLocal').hidden=!available();
+  $('resumeLocal').hidden=true; $('trust').checked=false;
   view('entry',message);
 }
 async function request(path,method='GET',body,bearer='',signal){
@@ -115,6 +128,7 @@ async function request(path,method='GET',body,bearer='',signal){
   const raw=await response.text(),data=raw?JSON.parse(raw):null;
   if(!response.ok){
     if(path==='auth/v1/verify' && data?.error_code==='otp_expired')throw Error('otp');
+    if(path==='auth/v1/user' && [403,404].includes(response.status))throw Error('identity-changed');
     if(response.status===409 && ['PT409','23505'].includes(data?.code))return null;
     throw Object.assign(Error(),{code:response.status===401?'UNAUTHORIZED':'REJECTED'});
   }
@@ -131,7 +145,7 @@ function adapter(access,expectedOwner){
   return {
     async verify(signal){
       const u=await request('auth/v1/user','GET',undefined,access,signal);
-      if(!u.id||u.id!==expectedOwner||u.is_anonymous||!u.email_confirmed_at)throw Error();
+      if(!u.id||u.id!==expectedOwner||u.is_anonymous||!u.email_confirmed_at)throw Error('identity-changed');
       return u.id;
     },
     async read(signal){return one(await request(table,'GET',undefined,access,signal))},
@@ -145,6 +159,8 @@ function adapter(access,expectedOwner){
 function render(){
   const signed=mode==='account',record=signed?engine.snapshot():{payload:guest()};
   const conflict=record?.conflict!==undefined;
+  $('untrust').hidden=!signed||available()?.id!==owner;
+  if(signed&&!token)$('title').textContent=trustWords[2];
   $('save').hidden=!signed;
   $('stock').readOnly=!signed;
   ticket=signed?engine.editTicket():null;
@@ -163,7 +179,11 @@ function render(){
   view('profile',panel[!signed?18:conflict?14:!record?15:record.dirty?16:token?17:19]);
 }
 async function sync(){
-  if(mode!=='account'||!token||frame)return;
+  if(mode!=='account'||!token)return;
+  if(frame){
+    if(navigator.onLine)await adapter(token,owner).verify(AbortSignal.timeout(12000));
+    return;
+  }
   if(navigator.onLine)await engine.onOnline();
   render();
 }
@@ -198,10 +218,21 @@ const panels={
  it:'Apri Tracker|Crea profilo vuoto|Esporta JSON ospite|Copia in account vuoto|Salva|Sincronizza|Esporta copia locale|Esporta copia remota|Esporta bozze grandi|Esci|Esporta bozza|Salva profilo completo|Annulla modifiche|Ho controllato il JSON e voglio copiare il profilo ospite. L’originale resta sul dispositivo.|Conflitto|Account vuoto|Sincronizzazione in attesa|Sincronizzato|Profilo locale|Accedi di nuovo|Salva la bozza prima di uscire|Conserva entrambe le versioni. Esporta entrambe le copie.',
  de:'Tracker öffnen|Leeres Profil erstellen|Gastprofil als JSON exportieren|In leeres Konto kopieren|Speichern|Synchronisieren|Lokale Kopie exportieren|Serverkopie exportieren|Große Entwürfe exportieren|Abmelden|Entwurf exportieren|Gesamtes Profil speichern|Änderungen verwerfen|Ich habe die JSON-Datei geprüft und möchte das Gastprofil kopieren. Das Original bleibt auf dem Gerät.|Konflikt|Leeres Konto|Synchronisierung ausstehend|Synchronisiert|Lokales Profil|Erneut anmelden|Vor dem Verlassen Entwurf speichern|Beide Versionen behalten und exportieren.'
 };
-let panel;
+let panel,trustWords;
+const trustLabels={
+ fr:'Appareil personnel de confiance. Toute personne pourra ouvrir ce profil hors ligne sans code. Évite cette option sur un appareil partagé.|Retirer la confiance et verrouiller|Profil local uniquement · reconnexion requise',
+ en:'Trust this personal device. Anyone can open this profile offline without a code. Avoid on shared devices.|Remove trust and lock|Local only · sign in again',
+ es:'Confiar en este dispositivo personal. Cualquiera podrá abrir el perfil sin conexión ni código. Evítalo en dispositivos compartidos.|Retirar confianza y bloquear|Solo local · vuelve a iniciar sesión',
+ 'pt-BR':'Confiar neste dispositivo pessoal. Qualquer pessoa poderá abrir o perfil offline sem código. Evite em dispositivos compartilhados.|Remover confiança e bloquear|Apenas local · entre novamente',
+ it:'Dispositivo personale fidato. Chiunque potrà aprire il profilo offline senza codice. Evita sui dispositivi condivisi.|Revoca la fiducia e blocca|Solo locale · accedi di nuovo',
+ de:'Diesem privaten Gerät vertrauen. Jeder kann das Profil offline ohne Code öffnen. Nicht auf gemeinsam genutzten Geräten verwenden.|Vertrauen entziehen und sperren|Nur lokal · erneut anmelden'
+};
 let words;
 function translate(){
   document.documentElement.lang=$('locale').value;
+  trustWords=trustLabels[$('locale').value].split('|');
+  $('trustText').textContent=trustWords[0];
+  $('untrust').textContent=trustWords[1];
   panel=panels[$('locale').value].split('|');
   panelKeys.forEach((id,i)=>$(id).textContent=panel[i]);
   $('consent').nextSibling.nodeValue=' '+panel[13];
@@ -224,6 +255,8 @@ async function emailFlow(action){
   $('password').value='';
   if(!/^[a-z0-9.-]+@example\.com$/i.test(address))throw Error();
   if(action==='login'){
+    if(!navigator.onLine)throw Error();
+    revoke();
     const session=await auth('token?grant_type=password',{email:address,password});
     const state=await engine.connect(adapter(session.access_token,session.user.id));
     remember(session.user.id);
@@ -256,7 +289,8 @@ async function verify(){
 const actions={
   resumeLocal(){
     const saved=available();
-    if(!saved)throw Error('locked');
+    if(navigator.onLine||!saved||store.get(saved.id)?.owner!==saved.id)throw Error('locked');
+    epoch=saved.epoch;
     engine.resumeLocal(saved.id);
     owner=saved.id;mode='account';render();
   },
@@ -314,6 +348,7 @@ const actions={
   sync,
   export:()=>download('local',mode==='guest'?JSON.stringify(guest()):engine.exportJSON()),
   remote:()=>download('distant',engine.exportJSON('remote')),
+  untrust:()=>actions.logout(),
   async logout(){
     const previous=token;
     forget();home();
@@ -331,7 +366,7 @@ async function run(action){
   catch(e){
     if(e.message==='otp')$('status').textContent=words[11];
     else if(e.code==='UNAUTHORIZED'||e.message==='locked'||e.message==='identity-changed'){
-      forget();home('Session expirée. Reconnecte-toi.');
+      lockProfile('Session expirée. Reconnecte-toi.');
     }else if(frame)$('status').textContent='Non enregistré. Exporte le brouillon avant de quitter.';
     else if(mode==='account'&&engine.snapshot()?.dirty)$('status').textContent='Copie locale en attente. Vérifie la connexion avant de synchroniser.';
     else $('status').textContent='Opération non confirmée. Vérifie la saisie ou la connexion.';
@@ -374,9 +409,28 @@ $('restore').onchange=()=>run(async()=>{
 for(const [id,action] of Object.entries(actions))$(id).onclick=()=>run(action);
 $('consent').onchange=()=>{$('copy').disabled=!backedUp||!$('consent').checked};
 document.body.dataset.ready='yes';
-addEventListener('storage',event=>{
-  if(event.key?.startsWith('lab.epoch.')&&!current())home('Session locale fermée.');
+function lockProfile(message){
+  // Never let a failed snapshot prevent locking or expose a download after logout.
+  try {
+    if(mode==='account' && frame && frame.contentWindow.labSnapshot){
+      const draft=working();
+      recovery(draft).catch(()=>{ $('status').textContent='Échec de sauvegarde du brouillon.'; });
+    }
+  } finally {
+    forget();
+    home(message);
+  }
+}
+function checkAccess(){
+  if(!current())lockProfile('Session locale fermée.');
+  else if(mode==='account'&&!token&&navigator.onLine)lockProfile(trustWords[2]);
+}
+addEventListener('storage',checkAccess);
+addEventListener('pageshow',checkAccess);
+addEventListener('online',()=>{
+  checkAccess();
+  if(mode==='account'&&token)run(sync);
 });
-
-addEventListener('online',()=>{if(mode==='account')run(sync)});
 home();
+if(!navigator.onLine&&available())run(actions.resumeLocal);
+else if(!available())localStorage.removeItem(deviceKey);

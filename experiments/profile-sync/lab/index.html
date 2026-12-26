@@ -24,6 +24,7 @@ button:disabled{opacity:.5}output{display:block;color:#ffdc8e}input[type=checkbo
 <h2>Par e-mail</h2>
 <label>Adresse de test<input id="email" type="email" autocomplete="off" placeholder="nom@example.com"></label>
 <label>Mot de passe fictif<input type="password" id="password" autocomplete="off"></label>
+<label><input id="trust" type="checkbox"><span id="trustText"></span></label>
 <button id="login" class="primary">Se connecter</button>
 <button id="signup">Créer un compte de test</button>
 <button id="resume">Saisir un code de confirmation</button>
@@ -60,6 +61,7 @@ button:disabled{opacity:.5}output{display:block;color:#ffdc8e}input[type=checkbo
 <button id="remote">Exporter la copie distante</button></div>
 </div>
 <button id="rescue">Exporter les brouillons hors limite de ce profil</button>
+<button id="untrust" hidden></button>
 <button id="logout">Quitter le profil</button>
 </section>
 <section id="work" hidden>

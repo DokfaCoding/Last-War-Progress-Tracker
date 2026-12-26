@@ -86,10 +86,14 @@ def fake(route):
         return reply([record])
     return reply({})
 
-def perform(browser,key):
+import tempfile
+def perform(browser,key,directory):
     calls=[]
-    def page():
-        c=browser.new_context(viewport={'width':375,'height':760},is_mobile=True,has_touch=True,locale='fr-FR')
+    def page(persistent=False,offline=False):
+        launch=lambda **opts: p.chromium.launch_persistent_context(directory,executable_path=os.environ['CHROMIUM_PATH'],
+            args=['--proxy-server=http://127.0.0.1:1','--proxy-bypass-list=127.0.0.1','--disable-background-networking'],
+            offline=offline,**opts)
+        c=(launch if persistent else browser.new_context)(viewport={'width':375,'height':760},is_mobile=True,has_touch=True,locale='fr-FR')
         c.add_init_script("if(window===top&&location.origin==='http://127.0.0.1:4173')window.localLabKey="+json.dumps(key))
         if mock:c.route('http://127.0.0.1:54321/**',fake)
         c.on('request',lambda r:calls.append(r.method) if '54321/' in r.url else None)
@@ -98,6 +102,9 @@ def perform(browser,key):
         trace("opening Tracker")
         t.goto(url,wait_until="domcontentloaded")
         trace("Tracker DOM ready")
+        if offline:
+            t.wait_for_selector('#profile')
+            return t
         t.click('#profileEntry')
         t.wait_for_selector('#guest')
         assert t.evaluate('document.documentElement.scrollWidth<=innerWidth')
@@ -142,7 +149,7 @@ def perform(browser,key):
         t.locator('body').evaluate("async()=>{for(let n=0;n<40&&!(window.labStore||localStorage).getItem('rain.hero.portraits.v1');n++)await new Promise(r=>setTimeout(r,50))}")
         assert t.evaluate("!!(window.labStore||localStorage).getItem('rain.hero.portraits.v1')")
     mark('guest and simulated Google')
-    t=page()
+    t=page(True)
     click(t,'google')
     status(t,'Simulation Google')
     click(t,'guest')
@@ -281,6 +288,27 @@ def perform(browser,key):
     status(t,'Copie de secours locale')
     click(t,'discard')
     assert export(t,'export',71)==seed
+    mark('default refusal, withdrawal and new explicit consent')
+    assert not t.evaluate("localStorage.getItem('lab.trusted.v1')")
+    click(t,'logout')
+    t.check('#trust')
+    login(t,replacement)
+    click(t,'untrust')
+    assert not t.evaluate("localStorage.getItem('lab.trusted.v1')")
+    assert not t.is_visible('#profile')
+    t.check('#trust')
+    login(t,replacement)
+    status(t,'Synchronisé')
+    mark('simulated revoked identity blocks REST access')
+    before=len(calls)
+    t.route('http://127.0.0.1:54321/auth/v1/user',lambda r:r.fulfill(status=401,json={},headers={'Access-Control-Allow-Origin':'*'}),times=1)
+    click(t,'sync')
+    status(t,'Session expirée')
+    assert calls[before:]==['GET'] and not t.is_visible('#profile')
+    assert not t.evaluate("localStorage.getItem('lab.trusted.v1')")
+    t.check('#trust')
+    login(t,replacement)
+    status(t,'Synchronisé')
     mark('offline reconnect and persisted pending edit')
     t.context.set_offline(True)
     assert not t.evaluate('navigator.onLine')
@@ -292,9 +320,11 @@ def perform(browser,key):
     assert not t.evaluate('navigator.onLine')
     save(t,83)
     status(t,'En attente')
-    mark('offline reload, local resume and offline logout')
-    t.reload()
-    click(t,'resumeLocal')
+    mark('trusted cold restart, no cloud traffic')
+    t.context.close()
+    before=len(calls)
+    t=page(True,True)
+    assert len(calls)==before and not t.is_visible('#sync')
     assert t.input_value('#stock')=='83'
     f=tracker(t)
     assert snapshot(t)['server']==1034
@@ -302,7 +332,28 @@ def perform(browser,key):
     seed=snapshot(t)
     click(t,'accept')
     status(t,'En attente')
+    assert export(t,'export',83)==seed
+    mark('lock on reconnect, verified identity required')
+    t.context.set_offline(False)
+    t.wait_for_selector('#login')
+    assert len(calls)==before and not t.is_visible('#profile')
+    t.check('#trust')
+    login(t,replacement)
+    status(t,'Synchronisé')
+    assert export(t,'export',83)==seed
+    mark('corrupt marker cannot resume')
+    t.context.set_offline(True)
+    t.evaluate("localStorage.setItem('lab.trusted.v1','{')")
+    t.reload()
+    t.wait_for_selector('#login')
+    assert not t.is_visible('#profile')
+    t.context.set_offline(False)
+    t.check('#trust')
+    login(t,replacement)
+    status(t,'Synchronisé')
+    t.context.set_offline(True)
     click(t,'logout')
+    assert not t.evaluate("localStorage.getItem('lab.trusted.v1')")
     assert not t.is_visible('#resumeLocal') and not t.is_visible('#profile')
     t.reload()
     assert not t.is_visible('#resumeLocal')
@@ -405,6 +456,7 @@ def perform(browser,key):
     assert not t.is_visible('#profile')
     click(t,'guest')
     assert export(t,'export',71)==guest_seed
+    t.context.close()
     print('PASS browser', 'mock' if mock else 'loopback Auth, Mailpit and REST')
 
 current,confirmed,record=password,False,None
@@ -424,7 +476,7 @@ try:
         trace("launch Auth browser")
         b=p.chromium.launch(executable_path=os.getenv('CHROMIUM_PATH','/usr/bin/google-chrome'),
             args=['--proxy-server=http://127.0.0.1:1','--proxy-bypass-list=127.0.0.1','--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1','--disable-background-networking'])
-        perform(b,key)
+        with tempfile.TemporaryDirectory() as directory:perform(b,key,directory)
         b.close()
     server.shutdown()
 except Exception as exc:
