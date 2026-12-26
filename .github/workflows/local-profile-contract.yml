@@ -16,7 +16,31 @@ jobs:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           persist-credentials: false
-          sparse-checkout: experiments/profile-sync
+          sparse-checkout: |
+            experiments/profile-sync
+            assets/ocr
+            assets/import-examples
+      - name: Verify PWA checkout before starting services
+        run: |
+          node <<'NODE'
+          const fs = require('node:fs'), vm = require('node:vm'), assert = require('node:assert/strict');
+          const scope = 'http://127.0.0.1:4173/';
+          const self = {registration:{scope}, addEventListener(){}};
+          const {REQUIRED, OCR, profiles} = vm.runInNewContext(
+            fs.readFileSync('sw.js','utf8') + '\n;({REQUIRED, OCR, profiles})', {self, URL});
+          assert(profiles);
+          const manifest = JSON.parse(fs.readFileSync('manifest.webmanifest'));
+          for (const path of [...REQUIRED, manifest.start_url, ...manifest.icons.map(i=>i.src)]) {
+            const url = new URL(path, scope);
+            assert.equal(url.origin, new URL(scope).origin);
+            const file = url.pathname.slice(1) || 'index.html';
+            assert(REQUIRED.includes(file) || REQUIRED.includes(path), file);
+            const data = fs.readFileSync(file);
+            assert(data.length, file);
+            if (OCR[path]) assert.equal('sha256-'+require('node:crypto').createHash('sha256').update(data).digest('base64'), OCR[path], file);
+          }
+          console.log('PASS PWA checkout', REQUIRED.length, 'assets including', Object.keys(OCR).length, 'integrity checks');
+          NODE
       - name: Protocol simulations
         run: node --test experiments/profile-sync/test.mjs
       - name: Verify CLI and prepare disposable project
