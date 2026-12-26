@@ -1,6 +1,7 @@
 """Run in the candidate checkout with Playwright Chromium. No external service needed."""
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
+from browser_wait import wait_until
 from playwright.sync_api import sync_playwright
 import base64, json, threading, os, re
 
@@ -36,7 +37,7 @@ with sync_playwright() as p:
     ctx.set_default_timeout(8000)
     t=ctx.new_page()
     t.goto(url)
-    t.wait_for_function('!!navigator.serviceWorker.controller')
+    wait_until(t,'!!navigator.serviceWorker.controller')
     t.click('#setupGuest')
     t.click('#setupSkip')
     if t.query_selector('#setupHome'):t.click('#setupHome')
@@ -115,7 +116,7 @@ with sync_playwright() as p:
                 t.set_input_files('#brFile',[examples/(f+'.webp') for f in files])
                 t.click('#brScan')
                 busy,draft,cancel='brBusy','brRows.map(r=>[r.kind,r.id,r.fields])','brFinish'
-            t.wait_for_function('!'+busy,timeout=120000)
+            wait_until(t,'!'+busy,timeout=120000)
             value=t.evaluate(draft)
             print(value if mode not in ('heroes','report','gear') else
                   [(kind,name,fields.get('aw'),fields.get('ew')) for kind,name,fields in value],responses)
@@ -152,7 +153,7 @@ with sync_playwright() as p:
         t.click('[data-resource-section=inventory]')
         t.click('#invStart')
         t.set_input_files('#invFile',inventory_file)
-        t.wait_for_function('!invBusy && !!invRows.medals')
+        wait_until(t,'!invBusy && !!invRows.medals')
         assert t.evaluate('[invRows.medals.raw,invRows.component1.raw]')==['123','123']
         t.click('#invCancel')
         assert t.evaluate(key)==before
@@ -166,7 +167,7 @@ with sync_playwright() as p:
     t.click('[data-resource-section=inventory]')
     t.click('#invStart')
     t.set_input_files('#invFile',inventory_file)
-    t.wait_for_function('!invBusy && !!invRows.medals')
+    wait_until(t,'!invBusy && !!invRows.medals')
     for k in ['component1','component5','componentChoice5']:
         t.locator('[data-inv-use='+k+']').uncheck()
     t.fill('[data-inv-raw=medals]','123')

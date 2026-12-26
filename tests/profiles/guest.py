@@ -1,3 +1,7 @@
+import sys
+from pathlib import Path
+sys.path.insert(0,str(Path(__file__).resolve().parents[2]))
+from browser_wait import wait_until
 from playwright.sync_api import sync_playwright
 from http.server import SimpleHTTPRequestHandler,ThreadingHTTPServer
 import threading,json,subprocess
@@ -18,7 +22,7 @@ requests=[]
 t.on('request',lambda r:requests.append(r.url))
 t.goto(url)
 assert t.get_by_role("button",name="Créer un compte / Se connecter").is_disabled()
-t.wait_for_function('!!navigator.serviceWorker.controller',timeout=15000)
+wait_until(t,'!!navigator.serviceWorker.controller',timeout=15000)
 t.context.set_offline(True)
 t.reload()
 t.click('#setupGuest')
@@ -30,7 +34,7 @@ assert before and json.loads(before)['version']==1
 t.locator('#nav [data-tab="rules"]').evaluate('el=>el.click()')
 t.fill('#playerServer','1033')
 t.locator('#playerServer').press('Tab')
-t.wait_for_function('state.server===1033')
+wait_until(t,'state.server===1033')
 changed=t.evaluate('key=>localStorage.getItem(key)',key)
 assert changed!=before and json.loads(changed)['server']==1033
 t.reload()
@@ -51,7 +55,7 @@ assert.deepEqual(checkPayload(value),value);
 """],input=raw,check=True)
 t.on('dialog',lambda dialog:dialog.accept())
 t.set_input_files('#file',dict(name='demo.json',mimeType='application/json',buffer=raw))
-t.wait_for_function('tab==="dashboard" && document.querySelector("#file").value===""')
+wait_until(t,'tab==="dashboard" && document.querySelector("#file").value===""')
 assert t.evaluate('state.server')==1033
 after=json.loads(t.evaluate('localStorage.getItem("rain.hero.progress.v1")'))
 assert after==json.loads(raw), 'import differs from actual export'

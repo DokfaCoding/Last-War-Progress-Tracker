@@ -1,6 +1,7 @@
 """Run with the previous release checkout as argument and the candidate as cwd."""
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
+from browser_wait import wait_until
 from playwright.sync_api import sync_playwright
 import threading, os, sys
 
@@ -26,7 +27,7 @@ with sync_playwright() as p:
     page = ctx.new_page()
     page.set_default_timeout(15000)
     page.goto(url)
-    page.wait_for_function('!!navigator.serviceWorker.controller')
+    wait_until(page,'!!navigator.serviceWorker.controller')
     page.click('#languageToggle')
     page.click('[data-language="en"]')
     page.click('#setupGuest')
@@ -106,7 +107,7 @@ with sync_playwright() as p:
     root = Path(sys.argv[1]).resolve()
     ctx.set_offline(False)
     page.evaluate('navigator.serviceWorker.ready.then(r=>r.update()).then(()=>true)')
-    page.wait_for_function("navigator.serviceWorker.ready.then(r=>r.waiting?.state==='installed')")
+    wait_until(page,"navigator.serviceWorker.ready.then(r=>r.waiting?.state==='installed')")
     fallback = next(w for w in ctx.service_workers if w.evaluate('RELEASE')=='1.16.4')
     page.close()
     for attempt in range(150):

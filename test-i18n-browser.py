@@ -1,3 +1,4 @@
+from browser_wait import wait_until
 from playwright.sync_api import sync_playwright
 from http.server import SimpleHTTPRequestHandler,ThreadingHTTPServer
 import threading,json
@@ -15,7 +16,7 @@ t.set_default_timeout(4000)
 errors=[]
 t.on('pageerror',lambda e:errors.append(str(e)))
 t.goto(url)
-t.wait_for_function('!!navigator.serviceWorker.controller',timeout=15000)
+wait_until(t,'!!navigator.serviceWorker.controller',timeout=15000)
 print('SW ready')
 t.context.set_offline(True)
 t.reload()
@@ -83,7 +84,7 @@ for l in codes:
   dialogs.append(d.type);d.accept()
  t.on("dialog",accept)
  t.set_input_files('#file',dict(name='synthetic.json',mimeType='application/json',buffer=data))
- t.wait_for_function('document.querySelector("#file").value===""')
+ wait_until(t,'document.querySelector("#file").value===""')
  t.remove_listener("dialog",accept)
  assert dialogs==['confirm'],dialogs
  assert t.evaluate('JSON.parse(JSON.stringify(state))')==json.loads(data)

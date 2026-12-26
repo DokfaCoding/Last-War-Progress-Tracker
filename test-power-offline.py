@@ -1,6 +1,7 @@
 """Run with the previous release checkout as argument and the candidate as cwd."""
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
+from browser_wait import wait_until
 from playwright.sync_api import sync_playwright
 import base64,json,threading, os, sys
 
@@ -34,7 +35,7 @@ with sync_playwright() as p:
         ctx.set_default_timeout(15000)
         t=ctx.new_page()
         t.goto(url)
-        t.wait_for_function('!!navigator.serviceWorker.controller')
+        wait_until(t,'!!navigator.serviceWorker.controller')
         t.click('#setupGuest')
         t.click('#setupSkip')
         if t.query_selector('#setupHome'):
@@ -67,7 +68,7 @@ with sync_playwright() as p:
             }""",expected)
             t.set_input_files('#powerWallFile',dict(name='synthetic.png',mimeType='image/png',
                                                     buffer=base64.b64decode(image)))
-            t.wait_for_function('powerDraft.rows.length===3 && !powerDraft.busy',timeout=30000)
+            wait_until(t,'powerDraft.rows.length===3 && !powerDraft.busy',timeout=30000)
             assert t.evaluate(key)==before
             return t.evaluate('powerDraft.rows.map(r=>Number(r.value))')
 
@@ -79,7 +80,7 @@ with sync_playwright() as p:
             root=Path.cwd()
             ctx.set_offline(False)
             t.evaluate('navigator.serviceWorker.ready.then(r=>r.update()).then(()=>true)')
-            t.wait_for_function("navigator.serviceWorker.ready.then(r=>r.waiting?.state==='installed')")
+            wait_until(t,"navigator.serviceWorker.ready.then(r=>r.waiting?.state==='installed')")
         worker=next(w for w in ctx.service_workers if w.evaluate('RELEASE')=='1.16.5-rc1')
         t.close()
         import time
