@@ -1,4 +1,4 @@
-# V1.16.5-rc1 · Comptes facultatifs sur Pages
+# V1.16.5 · Comptes facultatifs sur Pages
 
 **État livré** — Invité uniquement. Dans `profiles/config.js`, enabled, google et signup sont faux et la clé est vide. Le code de test injecté sur loopback est ignoré sur Pages. Aucun changement serveur dans ce lot. Le chemin de compte reste inaccessible sans build autorisé. Le cache du module ne donne aucun droit.
 

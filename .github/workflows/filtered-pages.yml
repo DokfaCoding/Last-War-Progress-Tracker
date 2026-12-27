@@ -1,0 +1,71 @@
+# Inert until approved and copied to .github/workflows/filtered-pages.yml.
+name: Filtered Pages
+on:
+  push:
+    branches: [main]
+permissions: {}
+concurrency:
+  group: filtered-pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    if: >-
+      github.event_name == 'push' && github.ref == 'refs/heads/main' &&
+      github.repository == 'DokfaCoding/Last-War-Progress-Tracker' && !github.event.repository.private &&
+      !github.event.deleted && vars.FILTERED_PAGES == 'approved'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 6
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Select reviewed release
+        id: release
+        run: |
+          set -eu
+          case "$(cat ops/release)" in
+            current) echo 'rollback=false' >> "$GITHUB_OUTPUT" ;;
+            rollback) echo 'rollback=true' >> "$GITHUB_OUTPUT" ;;
+            *) exit 1 ;;
+          esac
+      - name: Retrieve immutable previous runtime for approved rollback only
+        if: steps.release.outputs.rollback == 'true'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: d3265962614afb02f0b8ee9ece535c357b993f50
+          path: previous-runtime
+          persist-credentials: false
+      - name: Package and verify
+        run: python3 -I ops/verify.py "$RUNNER_TEMP/filtered-site"
+      - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
+        with:
+          path: ${{ runner.temp }}/filtered-site
+          retention-days: 1
+          include-hidden-files: false
+  deploy:
+    needs: build
+    if: >-
+      github.event_name == 'push' && github.ref == 'refs/heads/main' &&
+      github.repository == 'DokfaCoding/Last-War-Progress-Tracker' && !github.event.repository.private &&
+      !github.event.deleted && vars.FILTERED_PAGES == 'approved'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    environment:
+      name: github-pages
+      url: ${{ steps.pages.outputs.page_url }}
+    permissions:
+      pages: write
+      id-token: write
+    steps:
+      - name: Refuse stale builds
+        run: |
+          set -eu
+          tip="$(git ls-remote --exit-code https://github.com/DokfaCoding/Last-War-Progress-Tracker.git refs/heads/main | cut -f1)"
+          test "$tip" = "$GITHUB_SHA"
+      - id: pages
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
+        with:
+          timeout: 480000

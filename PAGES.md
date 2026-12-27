@@ -4,7 +4,7 @@ Exécuter `python package_pages.py /chemin/vers/un-dossier-inexistant` depuis ce
 
 ## Publication ultérieure sous autorisation distincte
 
-Le déploiement Pages actuel sert la racine du dépôt. Fusionner ces fichiers ne sélectionne pas automatiquement le dossier filtré. Après accord, configurer Pages sur GitHub Actions, produire le dossier dans RUNNER_TEMP et téléverser uniquement son contenu à la racine de l’artefact avec les actions Pages officielles épinglées. Restreindre le déclenchement à main, séparer compilation en lecture seule et déploiement avec pages:write et id-token:write dans github-pages. Contrôler sources, règles de branche, approbations, collaborateurs, applications, clés de déploiement et jetons d’automatisation. Aucun workflow de publication fourni ni activé ici.
+Le déploiement Pages actuel sert la racine du dépôt. Fusionner ces fichiers ne sélectionne pas automatiquement le dossier filtré. Après accord, configurer Pages sur GitHub Actions, produire le dossier dans RUNNER_TEMP et téléverser uniquement son contenu à la racine de l’artefact avec les actions Pages officielles épinglées. Restreindre le déclenchement à main, séparer compilation en lecture seule et déploiement avec pages:write et id-token:write dans github-pages. Contrôler sources, règles de branche, approbations, collaborateurs, applications, clés de déploiement et jetons d’automatisation. La PR contient le workflow filtré, verrouillé par défaut.
 
 Vérifier les deux chemins publics, le périmètre du worker, les empreintes des index et l’absence des fichiers de test et de développement dans l’artefact. Un fichier exclu de Pages reste lisible dans un dépôt public. Recharger en ligne et fermer les anciens onglets. Ne jamais vider les données du site. En cas de régression, restaurer ensemble les fichiers et le worker précédents après export JSON. Les anciennes installations hors ligne ne sont pas mises à jour à distance.
 
@@ -16,9 +16,9 @@ Conserver la version 5.1.1 des ressources OCR également pour /Rain-VS/heroes/. 
 
 La configuration de test de comptes ne fait pas partie des paramètres Pages. Le guide PROFILES-RC.md reste applicable. L’autorisation de publication et celle d’activation des comptes sont distinctes.
 
-## Workflow préparé, sans effet sur GitHub
+## Workflow filtré prêt pour la bascule
 
-Le modèle `ops/filtered-pages.yml.example` reste hors de .github/workflows. Aucun déclenchement manuel, par PR, par tag ou depuis une branche de travail. Il exige un push main du dépôt public exact, la variable de dépôt FILTERED_PAGES valant approved et l’environnement github-pages. Il contrôle la tête publique juste avant le déploiement. Cette vérification réduit le risque de rejeu d’un ancien build sans éliminer une course avec une publication simultanée. Geler les autres changements pendant la bascule.
+La copie active dans .github/workflows est identique à `ops/filtered-pages.yml.example`. Aucun déclenchement manuel, par PR, par tag ou depuis une branche de travail. Il exige un push main du dépôt public exact, la variable de dépôt FILTERED_PAGES valant approved et l’environnement github-pages. Il contrôle la tête publique juste avant le déploiement. Cette vérification réduit le risque de rejeu d’un ancien build sans éliminer une course avec une publication simultanée. Geler les autres changements pendant la bascule.
 
 Les SHA correspondent aux tags officiels actions/checkout v7.0.1, actions/upload-pages-artifact v5.0.1 et actions/deploy-pages v5.0.1. L’action composite d’envoi référence actions/upload-artifact v7.0.1 au SHA 043fb46d1a93c77aae656e7c1c64a875d1fc6a0a. Vérifier ces références avant toute mise à niveau. Le build n’a que contents:read. Le déploiement n’extrait aucun dépôt et reçoit uniquement pages:write et id-token:write. Runner standard Ubuntu sur dépôt public, conservation un jour, aucun service payant requis. Vérifier les quotas et le blocage des dépenses avant activation.
 

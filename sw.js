@@ -1,7 +1,7 @@
 "use strict";
 // Bump RELEASE and update REQUIRED when publishing any new application version.
 // Keep a single coherent offline version; do not activate an update while old tabs are open.
-const RELEASE = "1.16.5-rc1";
+const RELEASE = "1.16.5";
 const SCOPE = self.registration.scope;
 const PREFIX = "lwpt-shell:" + SCOPE + ":";
 const profiles = SCOPE === "http://127.0.0.1:4173/" || SCOPE === "https://dokfacoding.github.io/Last-War-Progress-Tracker/";
@@ -16,13 +16,13 @@ const OCR = {
   "assets/ocr/5.1.1/worker.min.js": "sha256-rKEiljn8mQfYb5boJZVaK3xXFtF/O8Os1x+cerZhgfw=",
 };
 const REQUIRED = [
-  ...Object.keys(OCR), "profiles/config.js?v=1.16.5-rc1", "app-icon-32.png?v=1.16.5-rc1", "app-icon-maskable.png?v=1.16.5-rc1",
+  ...Object.keys(OCR), "profiles/config.js?v=1.16.5", "app-icon-32.png?v=1.16.5", "app-icon-maskable.png?v=1.16.5",
   "index.html", "section-guides.js?v=1.16.2",
   "i18n.js?v=1.16.2", "portraits.js?v=1.7.9", "wall-scan.js?v=1.16.3",
   "strategy.js?v=1.15.12", "inventory.js?v=1.16.4",
   "drone-data.js?v=1.15.12", "drone.js?v=1.15.12", "drone-ocr.js?v=1.15.14",
-  "drone-ui.js?v=1.16.2", "offline.js?v=1.16.5-rc1",
-  "manifest.webmanifest?v=1.16.5-rc1", "app-icon-192.png?v=1.16.5-rc1", "app-icon-512.png?v=1.16.5-rc1",
+  "drone-ui.js?v=1.16.2", "offline.js?v=1.16.5",
+  "manifest.webmanifest?v=1.16.5", "app-icon-192.png?v=1.16.5", "app-icon-512.png?v=1.16.5",
   "assets/import-examples/ew.webp", "assets/import-examples/gear.webp",
   "assets/import-examples/skills.webp", "assets/import-examples/wall.webp"
 ];

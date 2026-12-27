@@ -66,7 +66,7 @@ if 'heroes/index.html' in files:
             if 'sha256-qOKZGNCYsrBuEBK9rv+0rsBEXF1WVHCQI+C9H0QqgOg=' not in src:
                 raise SystemExit('Legacy OCR integrity mismatch')
 else:
-    version = '1.16.5-rc1' if release == 'current' else '1.16.4'
+    version = '1.16.5' if release == 'current' else '1.16.4'
     if f'RELEASE = "{version}"' not in sw or 'V'+version+'</small>' not in (target/'index.html').read_text():
         raise SystemExit('Tracker version mismatch')
     if release == 'current' and "enabled:false, signup:false, google:false, publishableKey:''" not in (target/'profiles/config.js').read_text():

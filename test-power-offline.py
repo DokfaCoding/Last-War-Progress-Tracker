@@ -81,11 +81,11 @@ with sync_playwright() as p:
             ctx.set_offline(False)
             t.evaluate('navigator.serviceWorker.ready.then(r=>r.update()).then(()=>true)')
             wait_until(t,"navigator.serviceWorker.ready.then(r=>r.waiting?.state==='installed')")
-        worker=next(w for w in ctx.service_workers if w.evaluate('RELEASE')=='1.16.5-rc1')
+        worker=next(w for w in ctx.service_workers if w.evaluate('RELEASE')=='1.16.5')
         t.close()
         import time
         for _ in range(150):
-            if worker.evaluate('caches.keys().then(k=>k.length===1 && k[0].endsWith(":1.16.5-rc1"))'):
+            if worker.evaluate('caches.keys().then(k=>k.length===1 && k[0].endsWith(":1.16.5"))'):
                 break
             time.sleep(.05)
         else:
