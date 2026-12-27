@@ -42,7 +42,8 @@ def start(url):
 with tempfile.TemporaryDirectory() as tmp,sync_playwright() as pw:
     d=Path(tmp)
     r=d/'runtime'
-    run('python3','-IB','ops/isolated/build.py',str(d/'package'))
+    rc="--profiles-off" in __import__("sys").argv
+    run('python3','-IB','ops/isolated/profiles_rc.py' if rc else 'ops/isolated/build.py',str(d/'package'))
     run('python3','-IB','ops/verify.py',str(d/'Last-War-Progress-Tracker'))
     r.symlink_to(d/'package/runtime',target_is_directory=True)
     cert=d/'cert';priv=d/'key'
@@ -89,9 +90,9 @@ with tempfile.TemporaryDirectory() as tmp,sync_playwright() as pw:
         assert t.evaluate('document.documentElement.lang')==lang
     assert t.evaluate("""async()=>{const m=await(await fetch('manifest.webmanifest')).json();for(const icon of m.icons){let img=new Image;img.src=icon.src;await img.decode()} return ['id','scope','start_url'].every(k=>new URL(m[k],location.href).href===location.origin+'/') && (await navigator.serviceWorker.ready).scope===location.href}""")
     hashes=t.evaluate("""async()=>{const c=await caches.open((await caches.keys())[0]);return Promise.all((await c.keys()).map(async k=>[k.url,Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",await (await c.match(k)).arrayBuffer()))).map(n=>n.toString(16).padStart(2,"0")).join("")]))}""")
-    assert len(hashes)==27 and sum('/ocr/' in u for u,h in hashes)==6
+    assert len(hashes)==(31 if rc else 27) and sum('/ocr/' in u for u,h in hashes)==6
     for u,h in hashes:assert u.startswith(new) and hashlib.sha256((r/u[len(new):].split('?')[0]).read_bytes()).hexdigest()==h
-    print('PASS six languages, icons, root, 27 cache hashes')
+    print('PASS six languages, icons, root, cache hashes',len(hashes))
     c.close();src.shutdown();dst.shutdown()
     c,t=boot();c.set_offline(True);t.goto(new)
     assert not t.evaluate('navigator.onLine') and export()==data
@@ -120,7 +121,7 @@ with tempfile.TemporaryDirectory() as tmp,sync_playwright() as pw:
         return t.evaluate('powerDraft.rows.map(r=>Number(r.value))')
     values=scan()
     assert values==expected,values
-    assert not any('dokfacoding.github.io' in u or 'supabase.co' in u or '/profiles/' in u for u in hits)
+    assert not any('dokfacoding.github.io' in u or 'supabase.co' in u or (not rc and '/profiles/' in u) for u in hits)
     t.goto(old)
     assert t.evaluate(key)==original and export()==data
     c.close()

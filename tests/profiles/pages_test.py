@@ -6,6 +6,9 @@ import os,mimetypes
 root=Path(__file__).resolve().parents[2]
 base='https://dokfacoding.github.io/Last-War-Progress-Tracker/'
 api='https://rkxitpawkrvswktkcmgo.supabase.co/'
+if os.getenv('DEDICATED_RUNTIME'):
+    root=Path(os.environ['DEDICATED_RUNTIME']).resolve()
+    base='https://dokfa-tracker.github.io/'
 email='synthetic@example.invalid'
 def test(browser,case):
     calls=[]
@@ -48,6 +51,10 @@ def test(browser,case):
         assert not t.locator('#profileEntry').count() and not calls
         assert t.evaluate("""async()=>{for(const [size,path] of [[192,'app-icon-192.png'],[512,'app-icon-512.png'],[512,'app-icon-maskable.png']]){
           const img=new Image();img.src=path;await img.decode();if(img.width!==size||img.height!==size)return false}return true}""")
+        if os.getenv('DEDICATED_RUNTIME'):
+            t.goto(base+'profiles/index.html?code=synthetic#ignored')
+            assert t.url==base+'profiles/index.html' and not calls and not t.is_visible('#login')
+            t.goto(base)
         f=t
     else:
         t.click('#profileEntry')
@@ -58,7 +65,7 @@ def test(browser,case):
                 t.select_option('#locale',lang)
                 headings.add(t.inner_text('h1'))
                 t.click('#login')
-                t.wait_for_function("document.querySelector('#status').textContent.length>15")
+                assert len(t.inner_text('#status'))>15
                 failures.add(t.inner_text('#status'))
                 assert t.evaluate('document.documentElement.scrollWidth<=innerWidth')
                 assert t.locator('#conflict p:not([id])').text_content().strip()
@@ -68,9 +75,21 @@ def test(browser,case):
         assert t.is_visible('#signup')==(case in ('new','signup'))
         if case=='password':
             t.fill('#password','synthetic-only')
+            t.check('#trust')
             t.click('#login')
             t.wait_for_selector('#tracker')
             assert calls.index('/rest/v1/rpc/lwpt_profile_access') < calls.index('/rest/v1/lwpt_player_progress')
+            if os.getenv('DEDICATED_RUNTIME'):
+                count=len(calls)
+                assert t.is_visible('#untrust')
+                t.context.set_offline(True)
+                t.goto(base+'profiles/index.html')
+                t.wait_for_selector('#tracker')
+                assert not t.is_visible('#sync') and len(calls)==count
+                t.context.set_offline(False)
+                t.wait_for_selector('#login')
+                assert not t.is_visible('#tracker') and len(calls)==count
+                print('PASS trusted local resume and revalidation lock')
         elif case=='signup':
             t.fill('#password','synthetic-only')
             t.click('#signup')
@@ -81,6 +100,13 @@ def test(browser,case):
         else:
             t.click('#google')
             t.wait_for_url(api+'auth/v1/authorize**')
+            if case=='cancel':
+                t.goto(base+'profiles/index.html?error=access_denied')
+                t.wait_for_selector('#login')
+                assert t.url==base+'profiles/index.html' and calls==['/auth/v1/authorize']
+                t.close()
+                print('PASS cancel')
+                return
             t.goto(base+'profiles/index.html?code='+'a'*36)
             if case=='new':t.wait_for_selector('#blank')
             elif case in ('blocked','empty'):
@@ -114,5 +140,5 @@ def test(browser,case):
     print('PASS',case,flush=True)
 with sync_playwright() as p:
     b=p.chromium.launch(executable_path=os.environ['CHROMIUM_PATH'],args=['--proxy-server=http://127.0.0.1:1','--host-resolver-rules=MAP * ~NOTFOUND','--disable-background-networking'])
-    for case in ['off','password','blocked','empty','signup','new','existing']:test(b,case)
+    for case in ['off','password','blocked','empty','cancel','signup','new','existing']:test(b,case)
     b.close()
