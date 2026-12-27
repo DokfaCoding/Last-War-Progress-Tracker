@@ -1,3 +1,4 @@
+from browser_wait import wait_until
 from playwright.sync_api import sync_playwright
 from http.server import SimpleHTTPRequestHandler,ThreadingHTTPServer
 import threading,json
@@ -20,7 +21,7 @@ for code,title in zip(codes,titles):
     t.set_default_timeout(5000)
     t.on("pageerror",lambda error:errors.append(str(error)))
     t.goto(url)
-    t.wait_for_function('!!navigator.serviceWorker.controller',timeout=15000)
+    wait_until(t,'!!navigator.serviceWorker.controller',timeout=15000)
     ctx.set_offline(True)
     t.reload()
     panel=t.locator('#sectionGuide')

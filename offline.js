@@ -1,6 +1,11 @@
 /* Local-only installation and storage controls. No player data is sent anywhere. */
 (function () {
   "use strict";
+  if (self === top &&
+      window.trackerProfiles && !navigator.onLine && localStorage.getItem(window.trackerProfiles.pages?'lwpt.pages.trusted.v1':'lab.trusted.v1')) {
+    location.replace('./profiles/index.html');
+    return;
+  }
   let registration = null, installPrompt = null, failure = false, starting = true;
   let durable = null;
   const standalone = () => window.matchMedia("(display-mode: standalone)").matches || navigator.standalone === true;
