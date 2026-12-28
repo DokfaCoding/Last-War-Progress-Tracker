@@ -1,4 +1,4 @@
-"""Build only the owner pilot. Guest and OFF snapshots remain independently reproducible."""
+"""Build the owner pilot or protected standard client. Guest and OFF snapshots remain independently reproducible."""
 import base64, hashlib, json, re, shutil, subprocess, sys, tempfile
 from pathlib import Path
 
@@ -24,9 +24,9 @@ def edit(p,fn):
 with tempfile.TemporaryDirectory() as tmp:
     g=Path(tmp)/'guest'
     subprocess.run([sys.executable,'-IB','ops/isolated/build.py',str(g)],check=True)
-    assert sha(g/'runtime.sha256')=='f4b59dafd40bc5771236a5ea21010bb16620973269f58d6b113c3c1de2b8ed49'
+    assert sha(g/'runtime.sha256')=='b819e4d0814480b60bcf898da8005618ce758569f0d52291f1b3e314c211ef87'
     subprocess.run([sys.executable,'-IB','ops/isolated/profiles_rc.py',str(out)],check=True)
-    assert sha(out/'runtime.sha256')=='c206fe53c26e6c2721313330de068158fcaa256b5d5a2a8fcc6b22229eb15668'
+    assert sha(out/'runtime.sha256')=='66cfa1758412b45297afe56e8a4cb1e527cf0046af86084326348a08ae2e22e5'
     shutil.copytree(g/'.github',out/'.github')
     shutil.copyfile(g/'README.md',out/'README.md')
     r=out/'runtime'
@@ -136,7 +136,7 @@ if standard:
         edit(panel,lambda v:v.replace('id="signup"','id="signup" hidden').replace('id="resume"','id="resume" hidden'))
     privacy=run_path(str(here.parent/'standard/privacy.py'))
     privacy['prepare'](r,panel,app,once,test_widget,owner)
-    if owner:
+    if not test_widget:
         assert app.read_text().count(privacy['SITE'])==1
         assert not any(b'1x00000000000000000000AA' in f.read_bytes() for f in r.rglob('*') if f.is_file())
         assert 'challenges.cloudflare.com' not in (r/'index.html').read_text()
@@ -150,11 +150,17 @@ if standard:
     for page in [panel,r/'index.html',r/'manifest.webmanifest',cfg,app]:
         edit(page,lambda v:v.replace('?v=pilot1','?v=accounts3'))
     s=s.replace('?v=pilot1','?v=accounts3')
-    if owner:
-        edit(panel,lambda html:once(html,'config.js?v=accounts3','config.js?v=accounts4'))
-        edit(cfg,lambda js:once(js,'app.mjs?v=accounts3','app.mjs?v=accounts4'))
-        s=once(s,'config.js?v=accounts3','config.js?v=accounts4')
-        s=once(s,'app.mjs?v=accounts3','app.mjs?v=accounts4')
+    if not owner:
+        edit(r/'index.html',lambda h:once(h,'V1.16.5','V1.16.9').replace('offline.js?v=accounts3','offline.js?v=1.16.9'))
+        edit(panel,lambda h:h.replace('offline.js?v=accounts3','offline.js?v=1.16.9'))
+        s=once(s,'RELEASE = "1.16.5"','RELEASE = "1.16.9"').replace('offline.js?v=accounts3','offline.js?v=1.16.9')
+    edit(panel,lambda h:once(once(h, "manifest-src 'self'", f"manifest-src {origin}/manifest.webmanifest"),
+        f"script-src {origin}/profiles/", f"script-src {origin}/offline.js {origin}/profiles/"))
+    version='accounts4' if owner else 'accounts5'
+    edit(panel,lambda html:once(html,'config.js?v=accounts3','config.js?v='+version))
+    edit(cfg,lambda js:once(js,'app.mjs?v=accounts3','app.mjs?v='+version))
+    s=once(s,'config.js?v=accounts3','config.js?v='+version)
+    s=once(s,'app.mjs?v=accounts3','app.mjs?v='+version)
 assets=sorted(p for p in r.rglob('*') if p.is_file() and p!=sw)
 assert len(assets)==32+standard
 # Fail closed on mixed releases, including during CDN propagation.
@@ -179,7 +185,7 @@ w=once(w,'          cd runtime',f"""          test "$(sha256sum runtime.sha256 |
 if owner:
     w=once(w,'.signup == false',f'.signup == false and .google == true and .accounts == "owner-pilot" and .captcha == "turnstile" and .sitekey == "{privacy["SITE"]}"')
 elif standard:
-    w=once(w,'.signup == false','.signup == true and .accounts == "standard"')
+    w=once(w,'.signup == false',f'.signup == true and .google == true and .accounts == "standard" and .captcha == "turnstile" and .sitekey == "{privacy["SITE"]}"')
 if test_widget:
     w="name: Local mock only\non: workflow_dispatch\njobs:\n  disabled:\n    if: false\n    runs-on: ubuntu-latest\n    steps:\n      - run: exit 1\n"
 wf.write_text(w)
@@ -188,7 +194,9 @@ proof.update(cache=stamp,accounts='owner-pilot',signup=False,google=True,manifes
 edit(out/'README.md',lambda s:s.replace('Aucun compte ni transfert automatique. Le passage ultérieur à un compte sera une étape distincte.',"La racine reste en mode invité. Inscriptions fermées. Le serveur réserve les sauvegardes en ligne au pilote propriétaire. Aucun transfert automatique."))
 
 if standard:
-    proof.update(captcha='test-only' if test_widget else 'off',accounts='standard',signup=True,rollback='409c72f89064d4400621cb9a514c78357361a461')
+    proof.update(captcha='test-only' if test_widget else 'turnstile',accounts='standard',signup=True,rollback='5499974a8fe2264d1aaa9b3fd71952ea6bde054e')
+    if not test_widget:
+        proof.update(sitekey=privacy['SITE'])
     if owner:
         proof.update(rollback='24ff55dcc5d98aae4c9e03d67ce575e79294d67b',accounts='owner-pilot',signup=False,captcha='turnstile',sitekey=privacy['SITE'])
     (out/'provenance.json').write_text(json.dumps(proof,indent=2)+'\n')
