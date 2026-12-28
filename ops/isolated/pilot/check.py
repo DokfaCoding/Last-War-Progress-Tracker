@@ -7,11 +7,28 @@ from pathlib import Path
 from urllib.parse import urlsplit,parse_qs
 from http.server import ThreadingHTTPServer,SimpleHTTPRequestHandler
 from playwright.sync_api import sync_playwright
+standard=os.getenv('STANDARD_TEST')=='1'
 guest,candidate=[Path(v).resolve() for v in sys.argv[1:]]
+owner=standard and json.loads((candidate/'provenance.json').read_text()).get('captcha')=='turnstile'
+public=standard and not owner
+widget=owner or standard and json.loads((candidate/'provenance.json').read_text()).get('captcha')=='test-only'
+tokens=set()
+def fake_widget(route):
+    assert widget
+    route.fulfill(content_type='application/javascript',body="""window.turnstile={
+      ready:f=>f(),remove:()=>{},render:(target,o)=>{
+        if(o.sitekey!=='1x00000000000000000000AA'||o.language!==document.documentElement.lang)throw Error();
+        const mode=window.mockResult||'ok';
+        setTimeout(()=>{
+          if(mode==='ok')o.callback(crypto.randomUUID());else if(mode==='repeat')o.callback('duplicate');
+          else if(mode!=='wait')o[mode+'-callback']();
+        },10);
+        return 'fake';
+      }}""".replace('1x00000000000000000000AA','0x4AAAAAAHFnRtB1lXZWWl5t' if owner else '1x00000000000000000000AA'))
 base='https://dokfa-tracker.github.io/'
 panel=base+'profiles/index.html'
 api='https://rkxitpawkrvswktkcmgo.supabase.co/'
-assert hashlib.sha256((guest/'runtime.sha256').read_bytes()).hexdigest()=='f4b59dafd40bc5771236a5ea21010bb16620973269f58d6b113c3c1de2b8ed49'
+assert hashlib.sha256((guest/'runtime.sha256').read_bytes()).hexdigest()==('cecfee957a8439faca88ecfc17195d5e1d9871e4b34ff244f7b0b41c1378cb8e' if standard else 'f4b59dafd40bc5771236a5ea21010bb16620973269f58d6b113c3c1de2b8ed49')
 for folder in [guest,candidate]:
     subprocess.run(['sha256sum','--quiet','-c','../runtime.sha256'],cwd=folder/'runtime',check=True)
 key="localStorage.getItem('rain.hero.progress.v1')"
@@ -69,6 +86,7 @@ def boot(offline=False):
     c.set_default_timeout(16000)
     c.on('request',lambda req:origins.add(urlsplit(req.url).hostname))
     c.route(api+'**',handle)
+    c.route('https://challenges.cloudflare.com/**',fake_widget)
     t=c.new_page()
     t.on('pageerror',lambda e:errors.append(str(e)[:80]))
     t.on('console',lambda m:errors.append(m.text[:70]) if 'Content Security Policy' in m.text and 'image' not in m.text else None)
@@ -81,20 +99,26 @@ def handle(route):
     if q.method=='OPTIONS':return route.fulfill(status=204,headers=h)
     p=u.path
     calls.append(p)
-    user=dict(id='synthetic',email=email,email_confirmed_at=True,is_anonymous=False,identities=[dict(provider='google',identity_data=dict(email=email,email_verified=True))])
+    user=dict(id='synthetic',email=email,email_confirmed_at=True,is_anonymous=False,identities=[dict(provider='google',identity_data=dict(email=provider_mail,email_verified=verified))])
     if p.endswith('/authorize'):
         args=parse_qs(u.query)
         assert args['redirect_to']==[panel] and args['code_challenge_method']==['s256'] and args['provider']==['google']
         challenge=args['code_challenge'][0]
         return route.fulfill(body='mock',content_type='text/html')
     body=q.post_data_json if q.post_data else None
+    assert not owner or not p.endswith('/signup')
+    if widget and (p.endswith(('/signup','/recover')) or 'grant_type=password' in u.query):
+        answer=body['gotrue_meta_security']['captcha_token']
+        if answer in tokens:return route.fulfill(status=400,headers=h,body=json.dumps({'error_code':'captcha_failed'}))
+        tokens.add(answer)
+    elif body:assert 'gotrue_meta_security' not in body
     if p.endswith('/token') or p.endswith('/verify'):
         if 'pkce' in u.query:
             assert base64.urlsafe_b64encode(hashlib.sha256(body['code_verifier'].encode()).digest()).decode().rstrip('=')==challenge
-        if p.endswith('/verify'):assert body['token']=='01234567' and body['type'] in ('invite','recovery')
+        if p.endswith('/verify'):assert body['token']=='01234567' and body['type'] in ('signup' if standard else 'invite','recovery')
         result=dict(user=user,access_token='synthetic-session')
     elif p.endswith('/user'):result=user
-    elif p.endswith('/logout') or p.endswith('/recover'):result={}
+    elif p.endswith('/signup') or p.endswith('/logout') or p.endswith('/recover'):result={}
     elif p.endswith('/lwpt_profile_access'):result=user['id'] if admit else None
     elif p.endswith('/lwpt_player_progress'):
         assert admit
@@ -113,7 +137,7 @@ def signin():
     t.fill('#password','synthetic-only')
     t.click('#login')
 def google(fail=False):
-    t.fill('#email',email)
+    t.fill('#email','' if standard else email)
     t.click('#google')
     t.wait_for_url(api+'auth/v1/authorize**')
     t.goto(panel+('?error=access_denied' if fail else '?code='+'z'*36))
@@ -145,6 +169,7 @@ def scan():
     return t.evaluate('powerDraft.rows.map(r=>Number(r.value))')
 admit=False
 email='synthetic@example.invalid'
+provider_mail=email;verified=True
 calls=[];errors=[];origins=set();record=None
 with tempfile.TemporaryDirectory() as tmp,sync_playwright() as pw:
     d=Path(tmp)
@@ -156,16 +181,16 @@ with tempfile.TemporaryDirectory() as tmp,sync_playwright() as pw:
     srv=Server(('127.0.0.1',0),functools.partial(Handler,directory=str(link)))
     srv.socket=tls.wrap_socket(srv.socket,server_side=True)
     threading.Thread(target=srv.serve_forever,daemon=True).start()
-    boot();t.goto(base);cache(guest,27)
+    boot();t.goto(base);cache(guest,31 if standard else 27)
     click('#setupGuest');click('#setupSkip')
     if t.query_selector('#setupHome'):click('#setupHome')
     t.reload()
     t.evaluate("state.server=1033;state.stock=71;state.resources.shared.component5={...state.resources.shared.component5,stock:5};state.powerHistory=powerApplyPlan([],{date:'2025-01-02',values:[11111111,22222222]},'manual');save()")
     data=export();assert len(data['heroes'])==31 and len(data['squads'])==3 and len(data['powerHistory'])==2
     switch(candidate)
-    boot();t.goto(base);cache(candidate,31)
-    assert export()==data and not t.query_selector('#profileEntry') and not t.evaluate('!!window.trackerProfiles')
-    assert t.evaluate("""async()=>{const m=await(await fetch('manifest.webmanifest?v=pilot1')).json();for(const icon of m.icons){let img=new Image;img.src=icon.src;await img.decode();if(img.width!==parseInt(icon.sizes))return false}return ['id','scope','start_url'].every(k=>m[k]==='./') && (await navigator.serviceWorker.ready).scope===location.href}""")
+    boot();t.goto(base);cache(candidate,32 if standard else 31)
+    assert export()==data and bool(t.query_selector('#profileEntry'))==public and not t.evaluate('!!window.trackerProfiles')
+    assert t.evaluate("""async()=>{const m=await(await fetch('manifest.webmanifest')).json();for(const icon of m.icons){let img=new Image;img.src=icon.src;await img.decode();if(img.width!==parseInt(icon.sizes))return false}return ['id','scope','start_url'].every(k=>m[k]==='./') && (await navigator.serviceWorker.ready).scope===location.href}""")
     load({'version':999},True,'alert');assert export()==data
     load(dict(data,server=99),False,'confirm');assert export()==data
     load(data,True,'confirm');assert export()==data
@@ -173,27 +198,72 @@ with tempfile.TemporaryDirectory() as tmp,sync_playwright() as pw:
     for lang in langs:
         click('#languageToggle');click('[data-language="'+lang+'"]')
         assert t.evaluate('document.documentElement.lang')==lang
+        if standard:assert t.is_visible('.notice-'+lang)
     assert not calls
+    assert 'challenges.cloudflare.com' not in origins
     print('PASS guest upgrade, icons, JSON, cancellation, six languages')
-    t.goto(base+'profiles/');ready('#login')
+    t.click('#profileEntry') if public else t.goto(panel);ready('#login')
+    if owner:
+        t.evaluate("window.siteKey='wrong';localStorage.siteKey='wrong';window.trackerTestConfig={siteKey:'wrong'}")
+        assert t.evaluate('window.trackerProfiles.signup===false && window.trackerProfiles.ownerPilot')
+        t.evaluate("document.getElementById('signup').click()");ready('#login');assert not calls
     headings=set()
     for lang in langs:
         t.select_option('#locale',lang);headings.add(t.inner_text('h1'))
         assert t.evaluate('document.documentElement.scrollWidth<=innerWidth')
-    assert len(headings)==6 and not t.is_visible('#signup')
-    click('#signup');ready('#login');assert not calls
-    for flow in ['invite','recover']:
+        if standard:
+            assert t.is_visible('.notice-'+lang)
+            if widget:
+                t.evaluate("window.mockResult='expired'")
+                signin();ready('#login')
+                assert t.inner_text('#status') and not calls
+    if widget:
+        for result in ['error','timeout','wait']:
+            t.evaluate('(v)=>window.mockResult=v',result)
+            signin()
+            if result=='wait':
+                t.wait_for_selector('#stopCheck')
+                assert t.evaluate("document.activeElement.id==='stopCheck'")
+                t.keyboard.press('Enter')
+            ready('#login');assert not calls
+        c.set_offline(True);signin();ready('#login');assert not calls
+        c.set_offline(False)
+        t.evaluate("window.mockResult='repeat'")
+        tokens.add('duplicate')
+        signin();ready('#login')
+        assert calls==['/auth/v1/token']
+        t.evaluate("window.mockResult='ok'")
+        print('PASS simulated expiry, errors, timeout, keyboard cancellation in isolated widget flow')
+    assert len(headings)==6 and t.is_visible('#signup')==public
+    if not standard:click('#signup');ready('#login');assert not calls
+    for flow in (['recover'] if owner else ['signup' if standard else 'invite','recover']):
+        if standard:
+            t.goto(panel);ready('#login')
+            t.fill('#password','synthetic-only')
         t.fill('#email',email);t.click('#'+flow);ready('#confirm')
-        t.fill('#code','01234567');t.fill('#newPassword','synthetic-only');t.click('#confirm')
+        if flow=='signup':
+            t.fill('#code','012345678');t.click('#confirm');ready('#confirm')
+            assert '/auth/v1/verify' not in calls
+        else:t.fill('#newPassword','synthetic-only')
+        t.fill('#code','01234567');t.click('#confirm')
         ready('#login')
-    assert calls.count('/auth/v1/verify')==2
+    assert calls.count('/auth/v1/verify')==(1 if owner else 2)
     signin();ready('#login')
     assert '/rest/v1/rpc/lwpt_profile_access' in calls and '/rest/v1/lwpt_player_progress' not in calls
     google(True);ready('#login')
     google();ready('#login')
     assert '/rest/v1/lwpt_player_progress' not in calls
-    print('PASS invitation and recovery OTP, signup off, login + PKCE denied without admission, cancel')
-    admit=True;google();ready('#backup')
+    print('PASS confirmation and recovery OTP, login + PKCE denied without admission, cancel')
+    admit=True
+    if standard:
+        before_reads=calls.count('/rest/v1/rpc/lwpt_profile_access')
+        for provider_mail,verified in [('other@example.invalid',True),(email,False)]:
+            google();ready('#login')
+            assert calls.count('/rest/v1/rpc/lwpt_profile_access')==before_reads
+            assert record is None
+        provider_mail=email;verified=True
+        print('PASS Google mismatched or unverified email blocked before profile access')
+    google();ready('#backup')
     assert record is None and t.is_disabled('#copy')
     assert download('#backup')==data
     t.check('#consent');t.click('#copy');ready('#tracker')
@@ -203,7 +273,24 @@ with tempfile.TemporaryDirectory() as tmp,sync_playwright() as pw:
     assert 'synthetic-session' not in t.evaluate('JSON.stringify([localStorage,sessionStorage])')
     count=len(calls)
     c.close()
-    boot(True);t.goto(base);assert export()==data and not t.evaluate('navigator.onLine')
+    boot(True);c.set_offline(True);t.goto(base)
+    cold=export()
+    print('Cold start',t.evaluate('navigator.onLine'),[k for k in data.keys()|cold.keys() if data.get(k)!=cold.get(k)])
+    assert cold==data
+    assert not t.evaluate('navigator.onLine')
+    if standard:
+        with t.expect_popup() as popup:t.locator('.privacyLink:visible').first.click()
+        policy=popup.value
+        print('Notice',policy.url,policy.title());policy.wait_for_selector('section:visible',timeout=3500)
+        for lang in langs:
+            policy.click('nav a[href="#'+lang+'"]')
+            assert policy.is_visible('section[id="'+lang+'"]')
+            shown=policy.inner_text('section:visible')
+            assert all(word in shown for word in ['Christopher Javaux (Dokfa)','24','GitHub Pages','Google','Brevo','Supabase','Cloudflare','CNIL','TLS'])
+            assert policy.evaluate('document.documentElement.scrollWidth<=innerWidth')
+            assert policy.locator('section:visible a[href^="mailto:"]').get_attribute('href')=='mailto:lastwar.progress.tracker@gmail.com'
+        policy.close()
+        print('PASS offline notice and six language anchors')
     before=t.evaluate(key)
     assert scan()==expected
     t.goto(panel);ready('#tracker')
@@ -236,12 +323,14 @@ with tempfile.TemporaryDirectory() as tmp,sync_playwright() as pw:
     c.set_offline(True);t.goto(panel);ready('#login')
     assert not t.is_visible('#tracker')
     c.set_offline(False);t.goto(base);assert export()==data
-    cache(candidate,31)
+    cache(candidate,32 if standard else 31)
     print('PASS revalidation, sync, trust withdrawal and independent guest')
-    switch(guest);boot();t.goto(base);cache(guest,27);assert export()==data
+    switch(guest);boot();t.goto(base);cache(guest,31 if standard else 27);assert export()==data
     assert not t.query_selector('#profileEntry')
     assert t.evaluate("JSON.parse(localStorage['lwpt.pages.account.synthetic']).payload.stock")==73
     c.close();srv.shutdown()
     assert not errors,errors[:3]
     assert 'dokfacoding.github.io' not in origins
+    if widget:assert len(tokens)>=4
+    else:assert 'challenges.cloudflare.com' not in origins
     print('PASS rollback, account and guest preserved, no legacy requests')

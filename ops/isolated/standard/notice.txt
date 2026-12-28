@@ -1,0 +1,84 @@
+[fr]
+Éditeur, directeur de la publication et responsable du traitement
+Service gratuit, indépendant et non officiel, sans publicité ni accès à votre compte de jeu. Le pilote réserve les comptes au propriétaire. Les inscriptions publiques sont fermées.
+Sur votre appareil
+En invité, progression, préférences et portraits restent dans le navigateur. Le cache permet l’utilisation hors ligne. L’OCR analyse les captures localement. Les contributions sont désactivées sur ce site. Les copies locales persistent jusqu’à leur retrait ou à l’effacement par le navigateur. Protégez vos exports JSON. Sur un appareil déclaré de confiance, le profil peut rester lisible hors connexion. Retirez cette autorisation avant de partager l’appareil.
+Compte facultatif et sécurité
+Pour exécuter le service demandé (art. 6.1.b RGPD), Supabase gère l’adresse e-mail, l’identifiant, les sessions et la synchronisation du profil de jeu (héros, escouades, ressources et historique). Copier l’invité dans un compte vide exige votre accord. Sans identification, la synchronisation est indisponible. Avec votre autorisation, Google communique à Supabase votre identité, votre adresse et votre profil de base pour la connexion uniquement.
+Brevo envoie les codes de confirmation et de récupération et peut réécrire l’expéditeur. Les réponses vont au contact indiqué. Les journaux d’envoi sont conservés un mois. Brevo n’enregistre plus de nouveaux aperçus des e-mails. Ce réglage ne supprime pas les anciens aperçus.
+Notre intérêt légitime (art. 6.1.f) est de protéger les comptes et de limiter les abus. Cloudflare Turnstile peut analyser IP, navigateur, empreinte TLS et origine lors des demandes par e-mail. GitHub Pages enregistre l’IP des visiteurs pour la sécurité. Les hébergeurs d’images externes peuvent recevoir votre IP.
+Hébergement et conservation
+Supabase héberge Auth et la base à Francfort. Des métadonnées, la télémétrie et certains traitements des prestataires peuvent sortir de l’EEE, notamment vers les États-Unis. Selon le flux, les prestataires prévoient des décisions d’adéquation ou des clauses contractuelles types. Consultez les garanties ci-dessous ou demandez-en copie. La durée de consultation des journaux ne garantit pas leur effacement chez les prestataires.
+Le compte et la sauvegarde sont conservés pendant l’utilisation du service. Après 24 mois d’inactivité, une revue et un avertissement préalable sont prévus, sans suppression automatique. La suppression sur demande après vérification laisse les copies locales et exports sous votre contrôle.
+Vos droits
+Écrivez au contact ci-dessus pour demander accès, rectification, effacement, limitation, portabilité ou opposition aux traitements fondés sur l’intérêt légitime, selon les conditions applicables. Exportez si souhaité avant suppression. Ne communiquez jamais de mot de passe ou de code. Vous pouvez saisir la CNIL ou votre autorité compétente.
+[en]
+Publisher, publication director and data controller
+Free, independent, unofficial service with no advertising or access to your game account. Only the owner can use accounts during this pilot. Public registration is closed.
+On your device
+Guest progress, preferences and portraits stay in the browser. The cache enables offline use. OCR reads screenshots locally. Contributions are disabled here. Local copies remain until you or the browser remove them. Keep JSON exports private. A trusted device can display your profile offline. Withdraw trust before sharing it.
+Optional account and security
+To perform the requested service (GDPR Art. 6(1)(b)), Supabase handles email, ID, sessions and game profile sync (heroes, squads, resources and history). Copying guest data into an empty account requires your approval. Sync needs sign-in. With your permission Google provides Supabase with identity, email and basic profile information for sign-in only.
+Brevo delivers confirmation and recovery codes and may rewrite the sender. Replies go to the contact shown. Delivery logs are kept for one month. Brevo no longer stores new email previews. This setting does not delete earlier previews.
+Our legitimate interest (Art. 6(1)(f)) is account protection and abuse prevention. Cloudflare Turnstile may process IP address, browser, TLS fingerprint and origin during email requests. GitHub Pages logs visitor IPs for security. External image hosts may receive your IP.
+Hosting and retention
+Supabase hosts Auth and the database in Frankfurt. Metadata, telemetry and some provider processing may leave the EEA, including for the US. Depending on the transfer, providers describe adequacy decisions or standard contractual clauses. See safeguards below or ask for a copy. Log visibility periods do not establish provider deletion dates.
+We retain the account and save while the service is in use. After 24 months of inactivity we plan a review and advance warning, with no automatic deletion. Deletion on verified request leaves local copies and exports under your control.
+Your rights
+Email the contact above for access, correction, erasure, restriction, portability or objection to legitimate-interest processing where applicable. Export first if desired. Never share a password or code. You can complain to the CNIL or your competent authority.
+[es]
+Editor, director de publicación y responsable del tratamiento
+Servicio gratuito, independiente y no oficial, sin publicidad ni acceso a tu cuenta de juego. El piloto reserva las cuentas al propietario. El registro público está cerrado.
+En tu dispositivo
+El progreso de invitado, las preferencias y los retratos quedan en el navegador. La caché permite el uso sin conexión. El OCR lee las capturas localmente. Las contribuciones están desactivadas. Las copias locales permanecen hasta que tú o el navegador las borren. Protege los archivos JSON. Un dispositivo de confianza permite leer el perfil sin conexión. Retira la confianza antes de compartirlo.
+Cuenta opcional y seguridad
+Para prestar el servicio solicitado (art. 6.1.b RGPD), Supabase gestiona correo, identificador, sesiones y sincronización del perfil (héroes, escuadrones, recursos e historial). Copiar el invitado a una cuenta vacía exige tu aprobación. Sin iniciar sesión no hay sincronización. Con tu autorización Google comunica a Supabase identidad, correo y perfil básico solo para iniciar sesión.
+Brevo envía códigos de confirmación y recuperación y puede cambiar el remitente. Las respuestas llegan al contacto indicado. Los registros de envío se conservan un mes. Brevo ya no guarda nuevas vistas previas de los correos. Este ajuste no elimina las anteriores.
+Nuestro interés legítimo (art. 6.1.f) es proteger cuentas y prevenir abusos. Cloudflare Turnstile puede analizar IP, navegador, huella TLS y origen en solicitudes por correo. GitHub Pages registra la IP por seguridad. Los proveedores de imágenes externas pueden recibirla.
+Alojamiento y conservación
+Supabase aloja Auth y la base de datos en Fráncfort. Metadatos, telemetría y algunos tratamientos pueden salir del EEE, incluso hacia EE. UU. Según la transferencia, los proveedores contemplan decisiones de adecuación o cláusulas contractuales tipo. Consulta las garantías abajo o solicita copia. La visibilidad de los registros no acredita su eliminación.
+Conservamos la cuenta y el progreso mientras se usa el servicio. Tras 24 meses de inactividad se prevén revisión y aviso previo, sin borrado automático. La eliminación a petición verificada deja bajo tu control las copias locales y exportaciones.
+Tus derechos
+Escribe al contacto indicado para solicitar acceso, rectificación, supresión, limitación, portabilidad u oposición al tratamiento por interés legítimo según proceda. Puedes exportar antes. Nunca compartas contraseñas ni códigos. Puedes reclamar ante la CNIL o tu autoridad competente.
+[pt-BR]
+Editor, diretor de publicação e controlador dos dados
+Serviço gratuito, independente e não oficial, sem publicidade nem acesso à sua conta de jogo. O piloto reserva as contas ao proprietário. O cadastro público está fechado.
+No seu dispositivo
+O progresso de visitante, as preferências e os retratos ficam no navegador. O cache permite uso offline. O OCR lê as capturas localmente. As contribuições estão desativadas. As cópias locais permanecem até você ou o navegador apagá-las. Proteja os arquivos JSON. Em dispositivo confiável, o perfil pode ser lido offline. Retire a confiança antes de compartilhar o dispositivo.
+Conta opcional e segurança
+Para prestar o serviço solicitado (art. 6.1.b do RGPD), o Supabase gerencia e-mail, identificador, sessões e sincronização do perfil (heróis, esquadrões, recursos e histórico). Copiar o visitante para uma conta vazia requer aprovação. A sincronização exige login. Com sua autorização, o Google fornece ao Supabase identidade, e-mail e perfil básico apenas para login.
+A Brevo envia códigos de confirmação e recuperação e pode alterar o remetente. As respostas vão para o contato indicado. Os registros de envio são mantidos por um mês. A Brevo não salva mais novas prévias dos e-mails. Essa configuração não apaga as anteriores.
+Nosso interesse legítimo (art. 6.1.f) é proteger contas e prevenir abusos. O Cloudflare Turnstile pode analisar IP, navegador, impressão digital TLS e origem nas solicitações por e-mail. O GitHub Pages registra o IP por segurança. Provedores de imagens externas podem recebê-lo.
+Hospedagem e retenção
+O Supabase hospeda Auth e banco de dados em Frankfurt. Metadados, telemetria e alguns tratamentos podem sair do EEE, inclusive para os EUA. Conforme a transferência, os provedores preveem decisões de adequação ou cláusulas contratuais padrão. Consulte as garantias abaixo ou peça uma cópia. O período de consulta dos registros não comprova sua exclusão.
+Mantemos a conta e o progresso durante o uso do serviço. Após 24 meses de inatividade, estão previstos revisão e aviso prévio, sem exclusão automática. A exclusão mediante pedido verificado mantém cópias locais e exportações sob seu controle.
+Seus direitos
+Escreva ao contato indicado para solicitar acesso, correção, exclusão, restrição, portabilidade ou oposição ao tratamento por interesse legítimo, conforme aplicável. Se desejar, exporte antes. Nunca envie senhas nem códigos. Você pode reclamar à CNIL ou à autoridade competente.
+[it]
+Editore, direttore della pubblicazione e titolare del trattamento
+Servizio gratuito, indipendente e non ufficiale, senza pubblicità né accesso al tuo account di gioco. Nel progetto pilota solo il proprietario può usare gli account. Le iscrizioni pubbliche sono chiuse.
+Sul dispositivo
+Progressi dell’ospite, preferenze e ritratti restano nel browser. La cache permette l’uso offline. L’OCR legge le schermate localmente. I contributi sono disattivati. Le copie locali restano finché tu o il browser le eliminate. Proteggi le esportazioni JSON. Un dispositivo attendibile consente l’accesso offline al profilo. Revoca la fiducia prima di condividerlo.
+Account facoltativo e sicurezza
+Per eseguire il servizio richiesto (art. 6.1.b RGPD), Supabase gestisce e-mail, identificativo, sessioni e sincronizzazione del profilo (eroi, squadre, risorse e cronologia). Copiare l’ospite in un account vuoto richiede approvazione. Per sincronizzare devi accedere. Con il tuo permesso Google comunica a Supabase identità, e-mail e profilo di base solo per l’accesso.
+Brevo invia codici di conferma e recupero e può riscrivere il mittente. Le risposte arrivano al contatto indicato. I registri di invio vengono conservati per un mese. Brevo non salva più nuove anteprime delle e-mail. Questa impostazione non elimina quelle precedenti.
+Il nostro legittimo interesse (art. 6.1.f) è proteggere gli account e prevenire abusi. Cloudflare Turnstile può analizzare IP, browser, impronta TLS e origine nelle richieste via e-mail. GitHub Pages registra l’IP per sicurezza. I fornitori di immagini esterne possono riceverlo.
+Hosting e conservazione
+Supabase ospita Auth e database a Francoforte. Metadati, telemetria e alcuni trattamenti possono uscire dal SEE, anche verso gli USA. A seconda del trasferimento, i fornitori prevedono decisioni di adeguatezza o clausole contrattuali tipo. Consulta le garanzie sotto o richiedine copia. La visibilità dei registri non prova la loro cancellazione.
+Conserviamo account e progressi durante l’uso del servizio. Dopo 24 mesi di inattività sono previsti riesame e preavviso, senza cancellazione automatica. La cancellazione su richiesta verificata lascia sotto il tuo controllo copie locali ed esportazioni.
+I tuoi diritti
+Scrivi al contatto indicato per accesso, rettifica, cancellazione, limitazione, portabilità o opposizione al trattamento per legittimo interesse, ove applicabile. Puoi esportare prima. Non inviare password o codici. Puoi presentare reclamo alla CNIL o all’autorità competente.
+[de]
+Herausgeber, redaktionell Verantwortlicher und Datenschutzverantwortlicher
+Kostenloses, unabhängiges und inoffizielles Angebot ohne Werbung oder Zugriff auf dein Spielkonto. Im Pilotbetrieb kann nur der Betreiber ein Konto nutzen. Die öffentliche Registrierung ist geschlossen.
+Auf deinem Gerät
+Gastfortschritt, Einstellungen und Porträts bleiben im Browser. Der Cache ermöglicht die Offline-Nutzung. Die OCR liest Screenshots lokal. Beiträge sind deaktiviert. Lokale Kopien bleiben, bis du oder der Browser sie löschen. Schütze JSON-Exporte. Auf vertrauenswürdigen Geräten bleibt das Profil offline lesbar. Entziehe das Vertrauen vor der Weitergabe.
+Freiwilliges Konto und Sicherheit
+Zur Vertragserfüllung (Art. 6 Abs. 1 lit. b DSGVO) verarbeitet Supabase E-Mail, Kennung, Sitzungen und Profildaten zur Synchronisierung (Helden, Trupps, Ressourcen und Verlauf). Die Übernahme in ein leeres Konto erfordert deine Zustimmung. Synchronisierung setzt Anmeldung voraus. Mit deiner Erlaubnis übermittelt Google Identität, E-Mail und Basisprofil nur zur Anmeldung an Supabase.
+Brevo versendet Bestätigungs- und Wiederherstellungscodes und kann den Absender ändern. Antworten gehen an die angegebene Kontaktadresse. Versandprotokolle werden einen Monat lang aufbewahrt. Brevo speichert keine neuen E-Mail-Vorschauen mehr. Diese Einstellung löscht keine früheren Vorschauen.
+Unser berechtigtes Interesse (Art. 6 Abs. 1 lit. f) ist Kontoschutz und Missbrauchsabwehr. Cloudflare Turnstile kann IP-Adresse, Browser, TLS-Fingerabdruck und Herkunft bei E-Mail-Anfragen analysieren. GitHub Pages protokolliert die IP-Adresse zur Sicherheit. Externe Bildanbieter können sie erhalten.
+Hosting und Aufbewahrung
+Supabase hostet Auth und Datenbank in Frankfurt. Metadaten, Telemetrie und einzelne Verarbeitungsvorgänge können den EWR verlassen, auch in Richtung USA. Anbieter sehen je nach Übermittlung Angemessenheitsbeschlüsse oder Standardvertragsklauseln vor. Siehe Garantien unten oder fordere eine Kopie an. Die Sichtbarkeit von Protokollen belegt keine Löschfrist.
+Konto und Spielstand bleiben während der Nutzung gespeichert. Nach 24 Monaten Inaktivität sind Prüfung und Vorwarnung vorgesehen, ohne automatische Löschung. Lokale Kopien und Exporte bleiben bei Löschung auf bestätigten Antrag unter deiner Kontrolle.
+Deine Rechte
+Beantrage über die Kontaktadresse Auskunft, Berichtigung, Löschung, Einschränkung, Übertragbarkeit oder Widerspruch bei berechtigtem Interesse, soweit anwendbar. Vorheriger Export ist möglich. Sende niemals Passwörter oder Codes. Beschwerden sind bei der CNIL oder deiner zuständigen Behörde möglich.
