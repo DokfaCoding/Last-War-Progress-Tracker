@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="fr"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; base-uri 'none'; form-action 'none'; object-src 'none'; manifest-src 'self'; style-src 'unsafe-inline'; worker-src 'self'; script-src 'self' 'sha256-bAvw6RfBADOfMYFMkzGUEVNmOS/GWLClxvvDdOXj+wE=' 'sha256-+A0jDvO340Z1rnmEgBsoT448XSSL7eYaCbs0KXF+GyA='; img-src 'self' data: blob: https://cdn.lastwar-guide.org https://lastwargame.online; connect-src 'self' blob: https://rkxitpawkrvswktkcmgo.supabase.co/rest/v1/ocr_contributions"><meta name="referrer" content="no-referrer"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#101c30"><title>Last War Progress Tracker</title><link rel="manifest" href="manifest.webmanifest?v=1.16.5"><link rel="icon" type="image/png" sizes="192x192" href="app-icon-192.png?v=1.16.5"><link rel="apple-touch-icon" href="app-icon-192.png?v=1.16.5"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="application-name" content="Last War Progress Tracker"><meta name="apple-mobile-web-app-title" content="Last War Progress Tracker"><link rel="icon" sizes="32x32" href="app-icon-32.png?v=1.16.5"><script src="profiles/config.js?v=1.16.5"></script><script>
+<html lang="fr"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; base-uri 'none'; form-action 'none'; object-src 'none'; manifest-src 'self'; style-src 'unsafe-inline'; worker-src 'self'; script-src 'self' 'sha256-bAvw6RfBADOfMYFMkzGUEVNmOS/GWLClxvvDdOXj+wE=' 'sha256-s0fLeC392oXFaoDxnrU1glShZaTEMOKe+zI0GWhal8E='; img-src 'self' data: blob: https://cdn.lastwar-guide.org https://lastwargame.online; connect-src 'self' blob: https://rkxitpawkrvswktkcmgo.supabase.co/rest/v1/ocr_contributions"><meta name="referrer" content="no-referrer"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#101c30"><title>Last War Progress Tracker</title><link rel="manifest" href="manifest.webmanifest?v=1.16.5"><link rel="icon" type="image/png" sizes="192x192" href="app-icon-192.png?v=1.16.5"><link rel="apple-touch-icon" href="app-icon-192.png?v=1.16.5"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="application-name" content="Last War Progress Tracker"><meta name="apple-mobile-web-app-title" content="Last War Progress Tracker"><link rel="icon" sizes="32x32" href="app-icon-32.png?v=1.16.5"><script src="profiles/config.js?v=1.16.5"></script><script>
 // The experimental account editor must never fall back to guest storage.
 const profileHost=location.origin==='http://127.0.0.1:4173' ||
   (location.origin==='https://dokfacoding.github.io' && location.pathname==='/Last-War-Progress-Tracker/index.html');
@@ -2886,17 +2886,47 @@ const overlordStockKeys=["overlordShard","overlordGuide","overlordCert","overlor
 let overlordCalc={kind:"promotion",from:0,to:10,open:false};
 Object.assign(translations.en,{"Suzerain — coûts et VS":"Overlord — costs and VS","Promotion du Suzerain":"Overlord promotion","Affinité du Suzerain":"Overlord bond","Compétence du Suzerain":"Overlord skill","Entraînement du Suzerain (une branche)":"Overlord training (one track)","Niveau de départ":"Starting level","Niveau d’arrivée":"Target level","Stock du Suzerain":"Overlord inventory","Coût théorique de l’objectif":"Theoretical target cost","Points VS du vendredi":"Friday VS points","Reporter les dépenses du Suzerain dans le VS":"Apply Overlord spending to VS","Calcul de référence : les déblocages, limites de promotion et prérequis d’affinité ne sont pas encore contrôlés. Ne reporte que des améliorations réellement accessibles.":"Reference calculation: unlocks, promotion limits and bond requirements are not yet checked. Apply only upgrades actually available in game.","Entraînement : seuls les multiples de 50 sont actuellement disponibles ; les coûts intermédiaires ne sont pas extrapolés.":"Training: only multiples of 50 are currently supported; intermediate costs are not extrapolated.","Fragments universels de Suzerain":"Universal Overlord Shards","Les fragments spécifiques ne sont pas comptés dans ce stock universel. Le coût affiché peut être couvert par les fragments spécifiques compatibles.":"Specific shards are not counted in this universal stock. Compatible specific shards may cover the displayed cost.","Aucun ordre de priorité n’est encore appliqué.":"No upgrade priority is applied yet."});
 function overlordCalcBounds(kind){return kind==="training"?[0,800,1]:kind==="skill"?[1,40,1]:kind==="bond"?[0,120,1]:[0,60,1]}
+function bondLabel(n){
+ return gorillaBondName(n)+(n>110?" ("+tr("Libellé à confirmer")+")":"");
+}
+function canReportGoal(d){
+ if(d.kind!=="bond")return true;
+ const p=gorillaPlans();
+ return !!p.bond&&d.from===p.a.bond&&d.to>d.from&&d.to<=p.bond.to;
+}
+function bondBudget(from,cap,stock,cost){
+ let to=from,spent=0,unknown=false;
+ const snapshot=()=>({to,cost:{overlordBond:spent},left:stock-spent});
+ let actual=snapshot();
+ while(to<overlordCalcBounds("bond")[1]){
+  const next=cost(from,to+1);
+  if(!Number.isSafeInteger(next)||next<=spent){unknown=true;break}
+  if(next>stock)break;
+  to++;spent=next;
+  if(to<=cap)actual=snapshot();
+ }
+ return {...actual,potential:to>cap?snapshot():null,unknown};
+}
+const bondCopy={
+ fr:["Potentiel sans limite d’entraînement","Solde","Minimum pour chacun des trois entraînements"],
+ en:["Potential without the training cap","Remaining","Minimum for each of the three training tracks"],
+ es:["Potencial sin límite de entrenamiento","Saldo","Mínimo para cada uno de los tres entrenamientos"],
+ "pt-BR":["Potencial sem limite de treinamento","Saldo","Mínimo para cada um dos três treinamentos"],
+ it:["Potenziale senza limite di addestramento","Saldo","Minimo per ciascuno dei tre addestramenti"],
+ de:["Potenzial ohne Trainingsgrenze","Übrig","Mindeststufe für jede der drei Trainingsarten"]
+};
 function overlordCalcPanel(){
  const api=globalThis.LWInventory,d=overlordCalc,t=x=>esc(tr(x)),[min,max,step]=overlordCalcBounds(d.kind),cost=api.overlordReferenceCost(d.kind,d.from,d.to);
  const options=Array.from({length:(max-min)/step+1},(_,i)=>min+i*step);
  const label=k=>k==="overlordShard"?resourceLabel(k,"Fragments universels de Suzerain"):resourceLabel(k);
- let h='<details class="panel snapshot-panel" id="overlordCalcDetails" '+(d.open?"open":"")+'><summary><b>'+t("Simuler un objectif de progression")+'</b></summary><div class="resource-edit"><label>'+t("Objectif")+'<select id="overlordKind">'+bulkOptions([["promotion",t("Promotion du Suzerain")],["bond",t("Affinité du Suzerain")],["skill",t("Compétence du Suzerain")],["training",t("Entraînement du Suzerain (une branche)")]],d.kind)+'</select></label><label>'+t("Niveau de départ")+'<select id="overlordFrom">'+bulkOptions(options.map(n=>[String(n),String(n)]),String(d.from))+'</select></label><label>'+t("Niveau d’arrivée")+'<select id="overlordTo">'+bulkOptions(options.filter(n=>n>=d.from).map(n=>[String(n),String(n)]),String(d.to))+'</select></label></div><small>'+t("Le coût affiché peut être couvert par les fragments spécifiques compatibles.")+'</small>';
- if(cost)h+='<div class="resource-item"><small>'+t("Coût théorique de l’objectif")+'</small>'+Object.entries(cost).map(([k,n])=>'<div class="row between">'+label(k)+'<b>'+fmt(n)+'</b></div>').join("")+'<button type="button" id="overlordToVS">'+t("Reporter les dépenses du Suzerain dans le VS")+'</button></div>';
+ let h='<details class="panel snapshot-panel" id="overlordCalcDetails" '+(d.open?"open":"")+'><summary><b>'+t("Simuler un objectif de progression")+'</b></summary><div class="resource-edit"><label>'+t("Objectif")+'<select id="overlordKind">'+bulkOptions([["promotion",t("Promotion du Suzerain")],["bond",t("Affinité du Suzerain")],["skill",t("Compétence du Suzerain")],["training",t("Entraînement du Suzerain (une branche)")]],d.kind)+'</select></label><label>'+t("Niveau de départ")+'<select id="overlordFrom">'+bulkOptions(options.map(n=>[String(n),d.kind==="bond"?bondLabel(n):String(n)]),String(d.from))+'</select></label><label>'+t("Niveau d’arrivée")+'<select id="overlordTo">'+bulkOptions(options.filter(n=>n>=d.from).map(n=>[String(n),d.kind==="bond"?bondLabel(n):String(n)]),String(d.to))+'</select></label></div><small>'+(d.kind==="bond"?t("Affinité maximale accessible")+" · "+esc(bondLabel(gorillaPlans().cap)):t("Le coût affiché peut être couvert par les fragments spécifiques compatibles."))+'</small>';
+ if(d.kind==="bond")h+='<p>'+esc(bondLabel(d.from))+' → '+esc(bondLabel(d.to))+'</p>';
+ if(cost)h+='<div class="resource-item"><small>'+t("Coût théorique de l’objectif")+'</small>'+Object.entries(cost).map(([k,n])=>'<div class="row between">'+label(k)+'<b>'+fmt(n)+'</b></div>').join("")+(canReportGoal(d)?'<button type="button" id="overlordToVS">'+t("Reporter les dépenses du Suzerain dans le VS")+'</button>':'')+'</div>';
  if(d.kind==="training")h+='<p><small>'+t("Les niveaux 541–600 sont calculables aux paliers de 50 ; les autres intervalles non confirmés ne sont pas estimés.")+'</small></p>';if(!cost)h+='<p class="warn">'+t("Intervalle non documenté.")+'</p>';
  return h+'<p><small>'+t("Les coûts de référence sont indépendants des prérequis.")+'</small></p></details>';
 }
 document.addEventListener("change",e=>{const el=e.target,d=overlordCalc;if(el.id==="overlordKind"){if(!["promotion","bond","skill","training"].includes(el.value))return;d.kind=el.value;const [min,max,step]=overlordCalcBounds(d.kind);d.from=min;d.to=Math.min(max,min+(step===50?50:10))}else if(el.id==="overlordFrom"||el.id==="overlordTo"){const n=Number(el.value),[min,max,step]=overlordCalcBounds(d.kind);if(!Number.isInteger(n)||n<min||n>max||(n-min)%step)return;if(el.id==="overlordFrom"){d.from=n;d.to=Math.max(d.to,n)}else d.to=Math.max(n,d.from)}else return;d.open=true;render()});
-document.addEventListener("click",e=>{if(e.target.closest("button")?.id!=="overlordToVS")return;const d=overlordCalc,c=globalThis.LWInventory.overlordReferenceCost(d.kind,d.from,d.to);if(!c)return;vsCalcDay=5;Object.assign(vsCalcCounts(),c);d.open=true;goVS()});
+document.addEventListener("click",e=>{if(e.target.closest("button")?.id!=="overlordToVS")return;const d=overlordCalc,c=globalThis.LWInventory.overlordReferenceCost(d.kind,d.from,d.to);if(!c||!canReportGoal(d))return;vsCalcDay=5;Object.assign(vsCalcCounts(),c);d.open=true;goVS()});
 document.addEventListener("toggle",e=>{if(e.target.id==="overlordCalcDetails")overlordCalc.open=e.target.open},true);
 
 const gorillaDefault=()=>({training:[0,0,0],bond:0,rank:0,skills:[1,1,1,0],team:1,secondary:15,armorTarget:35});
@@ -2918,7 +2948,7 @@ function gorillaPlans(){
  const cap=api.overlordBondCap(a.training),deployed=Math.min(...a.training)>=100&&a.bond>=11;
  const training=known(g)&&known(c)?api.overlordTrainingPlan(a.training,a.bond,{overlordGuide:g,overlordCert:c}):null;
  let bond=null,promotion=null;
- if(known(b)&&a.bond<=cap){let to=a.bond;while(to<cap&&api.overlordBondCost(a.bond,to+1)<=b)to++;bond={to,cost:{overlordBond:api.overlordBondCost(a.bond,to)}}}
+ if(known(b)&&cap!==null&&a.bond<=cap)bond=bondBudget(a.bond,cap,b,api.overlordBondCost);
  if(deployed&&known(u)&&known(sp)){let to=a.rank;while(to<60&&api.overlordPromotionCost(a.rank,to+1)<=u+sp)to++;const n=api.overlordPromotionCost(a.rank,to);promotion={to,cost:{overlordShard:n},specific:Math.min(sp,n),universal:Math.max(0,n-sp)}}
  const skills=deployed&&known(sk)?api.overlordSkillPlan(a.rank,a.skills,sk,a.secondary,a.armorTarget):null;
  return {a,cap,deployed,training,bond,promotion,skills};
@@ -2959,7 +2989,17 @@ function gorillaProgressPanel(section=gorillaSection){
  if(section==="skills")h+=p.deployed?'<div class="resource-edit">'+skills.map((x,i)=>field("s"+i,x+" (max. "+caps[i]+")",a.skills[i],caps[i])).join("")+'<label>'+t("Objectif des compétences secondaires")+'<select data-gorilla-field="secondary">'+bulkOptions([["15","15"],["20","20"]],String(a.secondary))+'</select></label>'+(a.rank>=55&&a.rank<60?'<label>'+t("Objectif de l’armure entre les promotions 55 et 59")+'<select data-gorilla-field="armorTarget">'+bulkOptions([["35",t("35 — garder une réserve")],["40",t("40 — maximiser l’armure")]],String(a.armorTarget))+'</select></label>':"")+'</div>'+(a.rank>=51?'<small>'+gorillaTile(4,1,32)+' '+t("Expert Suzerain : débloqué automatiquement au niveau 51, sans badges.")+'</small>':""):'<p class="warn">'+t("Compétences : déploiement du Suzerain requis.")+'</p>'+deployment;
  h+='<div class="resource-edit">'+(gorillaSectionStocks[section]||[]).map(k=>'<label>'+resourceLabel(k)+num(dashStock(k),0,1e12,'data-resource-key="'+k+'" data-resource-field="stock"')+'</label>').join("")+'</div>';
  if(section==="training"&&p.training){const x=p.training,reason={unknownCost:"Coûts intermédiaires non confirmés (541–600).",stock:"Stock insuffisant",cap:"Plafond atteint"}[x.reason];h+=card("Plan d’entraînement équilibré (attaque, PV, défense)",a.training.join(" / ")+' → '+x.levels.join(" / ")+'<br><small>'+t(reason||"Plafond atteint")+'</small>',x.spent,"training")}
- if(section==="bond"&&p.bond)h+=card("Affinité finançable",esc(gorillaBondName(a.bond))+" → "+esc(gorillaBondName(p.bond.to))+" ("+a.bond+" → "+p.bond.to+")",p.bond.cost,"bond");
+ if(section==="bond"&&p.bond){
+  const [title,left,need]=bondCopy[language],q=p.bond.potential;
+  const line=v=>esc(bondLabel(a.bond))+" → "+esc(bondLabel(v.to))+"<br>"+left+" · "+fmt(v.left);
+  h+=card("Affinité finançable",line(p.bond),p.bond.cost,"bond");
+  if(q){
+   let level=Math.min(...a.training);
+   while(level<800&&api.overlordBondCap([level,level,level])<q.to)level++;
+   h+='<div class="resource-item"><b>'+title+'</b><p>'+line(q)+'</p><small>'+costText(q.cost)+'</small><p>'+need+' · '+level+'</p></div>';
+  }
+  if(p.bond.unknown)h+='<p class="warn">'+t("Intervalle non documenté.")+'</p>';
+ }
  if(section==="promotion"&&p.promotion)h+=card("Promotion finançable",a.rank+" → "+p.promotion.to+'<br><small>'+t("Fragments spécifiques du gorille")+' : '+fmt(p.promotion.specific)+' · '+t("Fragments universels de Suzerain")+' : '+fmt(p.promotion.universal)+'</small>',p.promotion.cost,"promotion");
  if(section==="skills"&&p.skills){const x=p.skills;h+=card("Plan de compétences prioritaire",a.skills.join(" / ")+' → '+x.levels.join(" / ")+'<br><small>'+t("Réserve de badges après simulation")+' : '+fmt(x.remaining)+(x.spent===0&&!x.blocked?' · '+t("Aucune dépense conseillée : conserver les badges."):"")+'</small>',{overlordSkill:x.spent},"skills")}
  if(!p[section]&&(section==="training"||section==="bond"||p.deployed))h+='<p><small>'+t("Renseigne les stocks pour simuler.")+' '+t("Vérifie les niveaux saisis et les plafonds de promotion.")+'</small></p>';
