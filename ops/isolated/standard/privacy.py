@@ -21,6 +21,7 @@ def notice(root,panel):
             if i==9:body+='<p>GitHub Pages · GitHub, Inc. · 88 Colin P. Kelly Jr. St., San Francisco, CA 94107, USA</p>'
         return body+'<a href="/">Last War Progress Tracker</a></section>'
     refs={
+        'GitHub Support':'https://support.github.com/contact',
         'GitHub Pages':'https://docs.github.com/en/pages/getting-started-with-github-pages/what-is-github-pages',
         'GitHub':'https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement',
         'Supabase':'https://supabase.com/legal/privacy-resources/data-residency-and-transfers-faq',
