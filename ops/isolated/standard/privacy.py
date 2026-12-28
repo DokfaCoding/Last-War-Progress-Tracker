@@ -7,12 +7,14 @@ copy={
 'pt-BR':('Privacidade e aviso legal','Verificação da Cloudflare em andamento','Verificação cancelada, expirada ou indisponível. Confira a conexão e tente novamente.','Cancelar',None),
 'it':('Privacy e note legali','Verifica Cloudflare in corso','Verifica annullata, scaduta o non disponibile. Controlla la connessione e riprova.','Annulla',None),
 'de':('Datenschutz und Impressum','Cloudflare-Prüfung läuft','Prüfung abgebrochen, abgelaufen oder nicht verfügbar. Verbindung prüfen und erneut versuchen.','Abbrechen',None)}
-def notice(root,panel):
+def notice(root,panel,owner):
     lines=Path(__file__).with_name('notice.txt').read_text().splitlines()
     assert len(lines)==14*len(copy)
     def section(k,v,index):
         block=lines[index*14:(index+1)*14]
         assert block[0]==f'[{k}]'
+        if not owner:
+            block[2]=block[2].split('. ')[0]+'.'
         body=f'<section id="{k}" lang="{k}"><h1>{escape(v[0])}</h1>'
         for i,line in enumerate(block[1:],1):
             tag='h2' if i in (3,5,9,12) else 'p'
@@ -48,10 +50,10 @@ SITE='0x4AAAAAAHFnRtB1lXZWWl5t'
 def prepare(root,panel,app,once,test,owner):
     assert not (test and owner)
     import json
-    notice(root,panel)
+    notice(root,panel,owner)
     # Only the local
     # harness may exercise the documented public dummy sitekey.
-    site='1x00000000000000000000AA' if test else SITE if owner else ''
+    site='1x00000000000000000000AA' if test else SITE
     html=once(panel.read_text(),'<button id="login"',"""<div id="anti" hidden><div role="status" id="antiText"></div><div id="challenge"></div><button type="button" id="stopCheck"></button></div><button id="login" """)
     s=app.read_text()
     if site:
@@ -59,6 +61,30 @@ def prepare(root,panel,app,once,test,owner):
             extra=' https://challenges.cloudflare.com'
             s=once(s,path+';',path+extra+';')
             html=once(html,path+';',path+extra+';')
+    if not owner:
+        html=once(html,'<h1>', '<small id="panelVersion">Tracker V1.16.9 · accounts5</small><p id="updateHelp" role="status" hidden></p><h1>')
+        s=once(s,'function translate(){',"""const waitingHelp={
+ fr:'Mise à jour prête. Enregistre ou exporte tes modifications, ferme tous les onglets et fenêtres du Tracker puis rouvre-le. Ne supprime pas les données.',
+ en:'Update ready. Save or export changes, close every Tracker tab and window, then reopen. Do not clear site data.',
+ es:'Actualización lista. Guarda o exporta los cambios, cierra todas las pestañas y ventanas del Tracker y vuelve a abrirlo. No borres los datos.',
+ 'pt-BR':'Atualização pronta. Salve ou exporte as alterações, feche todas as abas e janelas do Tracker e abra novamente. Não apague os dados.',
+ it:'Aggiornamento pronto. Salva o esporta le modifiche, chiudi tutte le schede e finestre del Tracker e riaprilo. Non cancellare i dati.',
+ de:'Update bereit. Änderungen speichern oder exportieren, alle Tracker-Tabs und -Fenster schließen und erneut öffnen. Keine Daten löschen.'
+};
+function watchUpdate(reg){
+  const show=()=>{$('updateHelp').hidden=!(reg.waiting && navigator.serviceWorker.controller)};
+  const watch=()=>{
+    const worker=reg.installing;
+    worker?.addEventListener('statechange',()=>setTimeout(show,0));
+    show();
+  };
+  reg.addEventListener('updatefound',watch);
+  window.addEventListener('pageshow',show);
+  watch();
+}
+if('serviceWorker' in navigator)navigator.serviceWorker.ready.then(watchUpdate).catch(()=>{});
+function translate(){
+  $('updateHelp').textContent=waitingHelp[$('locale').value]||waitingHelp.fr;""")
     panel.write_text(html)
     guard="""const siteKey=SITEKEY;
 const guardCopy=COPY;
