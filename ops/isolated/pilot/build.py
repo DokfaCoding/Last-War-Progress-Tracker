@@ -6,6 +6,8 @@ here=Path(__file__).resolve().parent
 root=here.parents[2]
 origin='https://dokfa-tracker.github.io'
 out=Path(sys.argv[1]).resolve()
+standard=sys.argv[2:]==['--standard']
+assert standard or len(sys.argv)==2
 if out.exists() or sys.flags.optimize or Path.cwd()!=root:
     raise SystemExit('Use a clean source checkout and a fresh output directory')
 def sha(p):
@@ -49,6 +51,14 @@ p=r/'index.html'
 s=once(p.read_text(),'<script src="profiles/config.js?v=1.16.5"></script>','')
 s=once(s,'const profileEntry=self===top && !!window.trackerProfiles;', 'const profileEntry=false;')
 s=splice(s,'function profileLink(){','/* Appearance is independent','function profileLink(){return ""}\n')
+if standard:
+    s=once(s,'const profileEntry=false;', 'const profileEntry=self===top;')
+    s=once(s,'function profileLink(){return ""}',"""function profileLink(){
+  return '<a class="primary" id="profileEntry" href="./profiles/index.html">'+esc(tr("Créer un compte / Se connecter"))+'</a>';
+}""")
+    s=once(s,'</script><style>',"""</script><style>#profileEntry{display:block;white-space:normal;padding:12px 14px;border-radius:12px;text-align:center;background:#80dbc8;color:#092735;font-weight:700;text-decoration:none;overflow-wrap:anywhere}""")
+    s=once(s,"'+(profileEntry?profileLink():'')+'<button id=\"setupRestart", "'+'<button id=\"setupRestart")
+    s=once(s,"return appearanceSettingsPanel()+navShortcutSettings()", "return (profileEntry?profileLink():'')+appearanceSettingsPanel()+navShortcutSettings()")
 scripts=re.findall('<script>(.*?)</script>',s,re.S)
 assert len(scripts)==2
 hashes=' '.join("'sha256-"+base64.b64encode(hashlib.sha256(js.encode()).digest()).decode()+"'" for js in scripts)
@@ -91,6 +101,9 @@ s=once(s,'  words[19]=googleText()[0];',"""  const ownerText={
   words[0]=ownerText[1];
   words[19]=googleText()[0];""")
 app.write_text(s)
+if standard:
+    from runpy import run_path
+    run_path(str(here.parent/'standard/panel.py'))['prepare'](app,panel,cfg,once,splice)
 subprocess.run(['bash',str(here/'icons.sh'),str(r)],check=True)
 for name,digest in [('192','09434cefd8c39d595942d6436e8a351625874609d8822e470ed7b219abdc1624'),
                     ('32','816fbd035e7dbdb44954cb04541c16b494661e061c5771209ac647f121377db0'),
@@ -111,13 +124,17 @@ s=once(s,'  // Never cache personal',"""  // Use only the cached static document
     return;
   }
   // Never cache personal""")
+if standard:
+    for page in [panel,r/'index.html',r/'manifest.webmanifest',cfg,app]:
+        edit(page,lambda v:v.replace('?v=pilot1','?v=accounts1'))
+    s=s.replace('?v=pilot1','?v=accounts1')
 assets=sorted(p for p in r.rglob('*') if p.is_file() and p!=sw)
 assert len(assets)==32
 # Fail closed on mixed releases, including during CDN propagation.
 s=once(s,'const requiredUrls', 'const pins='+json.dumps({p.relative_to(r).as_posix():'sha256-'+base64.b64encode(hashlib.sha256(p.read_bytes()).digest()).decode() for p in assets},sort_keys=True)+';\nconst requiredUrls')
 s=once(s,'integrity: OCR[path] || ""','integrity: OCR[path] || pins[path.split("?")[0]]')
 stamp=hashlib.sha256(s.encode()).hexdigest()[:20]
-sw.write_text(once(s,'profiles-off-'+proof['cache'],'owner-'+stamp))
+sw.write_text(once(s,'profiles-off-'+proof['cache'],('standard-' if standard else 'owner-')+stamp))
 files=sorted(assets+[sw])
 for p in files:
     b=p.read_bytes()
@@ -132,7 +149,15 @@ w=once(w,'          cd runtime',f"""          test "$(sha256sum runtime.sha256 |
           test "$(sha256sum .github/workflows/pages.yml | cut -d' ' -f1)" = "$(jq -r .workflow_sha256 provenance.json)"
           jq -e '.source == "{proof['source']}" and .commit == "{proof['commit']}" and .origin == "{origin}" and .signup == false' provenance.json >/dev/null
           cd runtime""")
+if standard:
+    w=once(w,'.signup == false','.signup == true and .accounts == "standard"')
 wf.write_text(w)
 proof.update(cache=stamp,accounts='owner-pilot',signup=False,google=True,manifest_sha256=sha(m),workflow_sha256=sha(wf),rollback='5c4a46a947de37e265bfd0e6cd19a0c06f8a9d4d')
 (out/'provenance.json').write_text(json.dumps(proof,indent=2)+'\n')
 edit(out/'README.md',lambda s:s.replace('Aucun compte ni transfert automatique. Le passage ultérieur à un compte sera une étape distincte.',"La racine reste en mode invité. Inscriptions fermées. Le serveur réserve les sauvegardes en ligne au pilote propriétaire. Aucun transfert automatique."))
+
+if standard:
+    proof.update(accounts='standard',signup=True,rollback='409c72f89064d4400621cb9a514c78357361a461')
+    (out/'provenance.json').write_text(json.dumps(proof,indent=2)+'\n')
+    edit(out/'README.md',lambda v:v.split("La racine reste en mode invité.")[0].replace(' · invité',' · compte facultatif')+
+         "Le mode invité reste local. Pour utiliser un compte, ouvrir les réglages et choisir Créer un compte / Se connecter. Exporter le JSON avant toute copie volontaire vers un compte vide. Les préférences et portraits restent propres à l’appareil. Ne jamais partager codes, mots de passe ou sauvegardes.\n")

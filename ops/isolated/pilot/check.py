@@ -7,11 +7,12 @@ from pathlib import Path
 from urllib.parse import urlsplit,parse_qs
 from http.server import ThreadingHTTPServer,SimpleHTTPRequestHandler
 from playwright.sync_api import sync_playwright
+standard=os.getenv('STANDARD_TEST')=='1'
 guest,candidate=[Path(v).resolve() for v in sys.argv[1:]]
 base='https://dokfa-tracker.github.io/'
 panel=base+'profiles/index.html'
 api='https://rkxitpawkrvswktkcmgo.supabase.co/'
-assert hashlib.sha256((guest/'runtime.sha256').read_bytes()).hexdigest()=='f4b59dafd40bc5771236a5ea21010bb16620973269f58d6b113c3c1de2b8ed49'
+assert hashlib.sha256((guest/'runtime.sha256').read_bytes()).hexdigest()==('cecfee957a8439faca88ecfc17195d5e1d9871e4b34ff244f7b0b41c1378cb8e' if standard else 'f4b59dafd40bc5771236a5ea21010bb16620973269f58d6b113c3c1de2b8ed49')
 for folder in [guest,candidate]:
     subprocess.run(['sha256sum','--quiet','-c','../runtime.sha256'],cwd=folder/'runtime',check=True)
 key="localStorage.getItem('rain.hero.progress.v1')"
@@ -81,7 +82,7 @@ def handle(route):
     if q.method=='OPTIONS':return route.fulfill(status=204,headers=h)
     p=u.path
     calls.append(p)
-    user=dict(id='synthetic',email=email,email_confirmed_at=True,is_anonymous=False,identities=[dict(provider='google',identity_data=dict(email=email,email_verified=True))])
+    user=dict(id='synthetic',email=email,email_confirmed_at=True,is_anonymous=False,identities=[dict(provider='google',identity_data=dict(email=provider_mail,email_verified=verified))])
     if p.endswith('/authorize'):
         args=parse_qs(u.query)
         assert args['redirect_to']==[panel] and args['code_challenge_method']==['s256'] and args['provider']==['google']
@@ -91,10 +92,10 @@ def handle(route):
     if p.endswith('/token') or p.endswith('/verify'):
         if 'pkce' in u.query:
             assert base64.urlsafe_b64encode(hashlib.sha256(body['code_verifier'].encode()).digest()).decode().rstrip('=')==challenge
-        if p.endswith('/verify'):assert body['token']=='01234567' and body['type'] in ('invite','recovery')
+        if p.endswith('/verify'):assert body['token']=='01234567' and body['type'] in ('signup' if standard else 'invite','recovery')
         result=dict(user=user,access_token='synthetic-session')
     elif p.endswith('/user'):result=user
-    elif p.endswith('/logout') or p.endswith('/recover'):result={}
+    elif p.endswith('/signup') or p.endswith('/logout') or p.endswith('/recover'):result={}
     elif p.endswith('/lwpt_profile_access'):result=user['id'] if admit else None
     elif p.endswith('/lwpt_player_progress'):
         assert admit
@@ -113,7 +114,7 @@ def signin():
     t.fill('#password','synthetic-only')
     t.click('#login')
 def google(fail=False):
-    t.fill('#email',email)
+    t.fill('#email','' if standard else email)
     t.click('#google')
     t.wait_for_url(api+'auth/v1/authorize**')
     t.goto(panel+('?error=access_denied' if fail else '?code='+'z'*36))
@@ -145,6 +146,7 @@ def scan():
     return t.evaluate('powerDraft.rows.map(r=>Number(r.value))')
 admit=False
 email='synthetic@example.invalid'
+provider_mail=email;verified=True
 calls=[];errors=[];origins=set();record=None
 with tempfile.TemporaryDirectory() as tmp,sync_playwright() as pw:
     d=Path(tmp)
@@ -156,7 +158,7 @@ with tempfile.TemporaryDirectory() as tmp,sync_playwright() as pw:
     srv=Server(('127.0.0.1',0),functools.partial(Handler,directory=str(link)))
     srv.socket=tls.wrap_socket(srv.socket,server_side=True)
     threading.Thread(target=srv.serve_forever,daemon=True).start()
-    boot();t.goto(base);cache(guest,27)
+    boot();t.goto(base);cache(guest,31 if standard else 27)
     click('#setupGuest');click('#setupSkip')
     if t.query_selector('#setupHome'):click('#setupHome')
     t.reload()
@@ -164,8 +166,8 @@ with tempfile.TemporaryDirectory() as tmp,sync_playwright() as pw:
     data=export();assert len(data['heroes'])==31 and len(data['squads'])==3 and len(data['powerHistory'])==2
     switch(candidate)
     boot();t.goto(base);cache(candidate,31)
-    assert export()==data and not t.query_selector('#profileEntry') and not t.evaluate('!!window.trackerProfiles')
-    assert t.evaluate("""async()=>{const m=await(await fetch('manifest.webmanifest?v=pilot1')).json();for(const icon of m.icons){let img=new Image;img.src=icon.src;await img.decode();if(img.width!==parseInt(icon.sizes))return false}return ['id','scope','start_url'].every(k=>m[k]==='./') && (await navigator.serviceWorker.ready).scope===location.href}""")
+    assert export()==data and bool(t.query_selector('#profileEntry'))==standard and not t.evaluate('!!window.trackerProfiles')
+    assert t.evaluate("""async()=>{const m=await(await fetch('manifest.webmanifest')).json();for(const icon of m.icons){let img=new Image;img.src=icon.src;await img.decode();if(img.width!==parseInt(icon.sizes))return false}return ['id','scope','start_url'].every(k=>m[k]==='./') && (await navigator.serviceWorker.ready).scope===location.href}""")
     load({'version':999},True,'alert');assert export()==data
     load(dict(data,server=99),False,'confirm');assert export()==data
     load(data,True,'confirm');assert export()==data
@@ -175,16 +177,23 @@ with tempfile.TemporaryDirectory() as tmp,sync_playwright() as pw:
         assert t.evaluate('document.documentElement.lang')==lang
     assert not calls
     print('PASS guest upgrade, icons, JSON, cancellation, six languages')
-    t.goto(base+'profiles/');ready('#login')
+    t.click('#profileEntry') if standard else t.goto(base+'profiles/');ready('#login')
     headings=set()
     for lang in langs:
         t.select_option('#locale',lang);headings.add(t.inner_text('h1'))
         assert t.evaluate('document.documentElement.scrollWidth<=innerWidth')
-    assert len(headings)==6 and not t.is_visible('#signup')
-    click('#signup');ready('#login');assert not calls
-    for flow in ['invite','recover']:
+    assert len(headings)==6 and t.is_visible('#signup')==standard
+    if not standard:click('#signup');ready('#login');assert not calls
+    for flow in ['signup' if standard else 'invite','recover']:
+        if standard:
+            t.goto(panel);ready('#login')
+            t.fill('#password','synthetic-only')
         t.fill('#email',email);t.click('#'+flow);ready('#confirm')
-        t.fill('#code','01234567');t.fill('#newPassword','synthetic-only');t.click('#confirm')
+        if flow=='signup':
+            t.fill('#code','012345678');t.click('#confirm');ready('#confirm')
+            assert '/auth/v1/verify' not in calls
+        else:t.fill('#newPassword','synthetic-only')
+        t.fill('#code','01234567');t.click('#confirm')
         ready('#login')
     assert calls.count('/auth/v1/verify')==2
     signin();ready('#login')
@@ -192,8 +201,17 @@ with tempfile.TemporaryDirectory() as tmp,sync_playwright() as pw:
     google(True);ready('#login')
     google();ready('#login')
     assert '/rest/v1/lwpt_player_progress' not in calls
-    print('PASS invitation and recovery OTP, signup off, login + PKCE denied without admission, cancel')
-    admit=True;google();ready('#backup')
+    print('PASS confirmation and recovery OTP, login + PKCE denied without admission, cancel')
+    admit=True
+    if standard:
+        before_reads=calls.count('/rest/v1/rpc/lwpt_profile_access')
+        for provider_mail,verified in [('other@example.invalid',True),(email,False)]:
+            google();ready('#login')
+            assert calls.count('/rest/v1/rpc/lwpt_profile_access')==before_reads
+            assert record is None
+        provider_mail=email;verified=True
+        print('PASS Google mismatched or unverified email blocked before profile access')
+    google();ready('#backup')
     assert record is None and t.is_disabled('#copy')
     assert download('#backup')==data
     t.check('#consent');t.click('#copy');ready('#tracker')
@@ -238,7 +256,7 @@ with tempfile.TemporaryDirectory() as tmp,sync_playwright() as pw:
     c.set_offline(False);t.goto(base);assert export()==data
     cache(candidate,31)
     print('PASS revalidation, sync, trust withdrawal and independent guest')
-    switch(guest);boot();t.goto(base);cache(guest,27);assert export()==data
+    switch(guest);boot();t.goto(base);cache(guest,31 if standard else 27);assert export()==data
     assert not t.query_selector('#profileEntry')
     assert t.evaluate("JSON.parse(localStorage['lwpt.pages.account.synthetic']).payload.stock")==73
     c.close();srv.shutdown()
