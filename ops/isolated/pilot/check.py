@@ -16,19 +16,21 @@ tokens=set()
 def fake_widget(route):
     assert widget
     route.fulfill(content_type='application/javascript',body="""window.turnstile={
-      ready:f=>f(),remove:()=>{},render:(target,o)=>{
+      ready:()=>{throw Error("3857")},remove:()=>{},render:(target,o)=>{
         if(o.sitekey!=='1x00000000000000000000AA'||o.language!==document.documentElement.lang)throw Error();
         const mode=window.mockResult||'ok';
+        if(mode==='sdk')throw Error('synthetic');
+        if(mode==='frame'){setTimeout(()=>o['error-callback']('200500'),50);return 'mock'}
         setTimeout(()=>{
           if(mode==='ok')o.callback(crypto.randomUUID());else if(mode==='repeat')o.callback('duplicate');
           else if(mode!=='wait')o[mode+'-callback']();
-        },10);
+        },120);
         return 'fake';
       }}""".replace('1x00000000000000000000AA','0x4AAAAAAHFnRtB1lXZWWl5t' if owner else '1x00000000000000000000AA'))
 base='https://dokfa-tracker.github.io/'
 panel=base+'profiles/index.html'
 api='https://rkxitpawkrvswktkcmgo.supabase.co/'
-assert hashlib.sha256((guest/'runtime.sha256').read_bytes()).hexdigest()==('cecfee957a8439faca88ecfc17195d5e1d9871e4b34ff244f7b0b41c1378cb8e' if standard else 'f4b59dafd40bc5771236a5ea21010bb16620973269f58d6b113c3c1de2b8ed49')
+assert hashlib.sha256((guest/'runtime.sha256').read_bytes()).hexdigest()in (['9d2c2ce45a08c37a38eed854502abeff9e7854b2334edf77ca86727607c52070','cecfee957a8439faca88ecfc17195d5e1d9871e4b34ff244f7b0b41c1378cb8e'] if standard else ['f4b59dafd40bc5771236a5ea21010bb16620973269f58d6b113c3c1de2b8ed49'])
 for folder in [guest,candidate]:
     subprocess.run(['sha256sum','--quiet','-c','../runtime.sha256'],cwd=folder/'runtime',check=True)
 key="localStorage.getItem('rain.hero.progress.v1')"
@@ -109,6 +111,7 @@ def handle(route):
     assert not owner or not p.endswith('/signup')
     if widget and (p.endswith(('/signup','/recover')) or 'grant_type=password' in u.query):
         answer=body['gotrue_meta_security']['captcha_token']
+        assert answer and (answer=='duplicate' or answer not in tokens)
         if answer in tokens:return route.fulfill(status=400,headers=h,body=json.dumps({'error_code':'captcha_failed'}))
         tokens.add(answer)
     elif body:assert 'gotrue_meta_security' not in body
@@ -181,7 +184,7 @@ with tempfile.TemporaryDirectory() as tmp,sync_playwright() as pw:
     srv=Server(('127.0.0.1',0),functools.partial(Handler,directory=str(link)))
     srv.socket=tls.wrap_socket(srv.socket,server_side=True)
     threading.Thread(target=srv.serve_forever,daemon=True).start()
-    boot();t.goto(base);cache(guest,31 if standard else 27)
+    boot();t.goto(base);cache(guest,32 if (guest/"runtime/privacy.html").exists() else 31 if standard else 27)
     click('#setupGuest');click('#setupSkip')
     if t.query_selector('#setupHome'):click('#setupHome')
     t.reload()
@@ -214,11 +217,19 @@ with tempfile.TemporaryDirectory() as tmp,sync_playwright() as pw:
         if standard:
             assert t.is_visible('.notice-'+lang)
             if widget:
+                if lang==langs[0]:
+                    t.fill('#email','bad');t.fill('#password','synthetic-only');t.click('#login');ready('#login');assert not calls
+                    t.fill('#email',email);t.fill('#password','');t.click('#login');ready('#login');assert not calls
+                    def block(r):r.abort()
+                    pattern='https://challenges.cloudflare.com/**'
+                    c.route(pattern,block)
+                    signin();ready('#login');assert t.inner_text('#status').startswith('T02') and not calls
+                    c.unroute(pattern,block)
                 t.evaluate("window.mockResult='expired'")
                 signin();ready('#login')
-                assert t.inner_text('#status') and not calls
+                assert t.inner_text('#status').startswith('T05') and not calls
     if widget:
-        for result in ['error','timeout','wait']:
+        for result,code in [('sdk','T03'),('frame','T04'),('error','T08'),('timeout','T05'),('wait','T06')]:
             t.evaluate('(v)=>window.mockResult=v',result)
             signin()
             if result=='wait':
@@ -226,12 +237,13 @@ with tempfile.TemporaryDirectory() as tmp,sync_playwright() as pw:
                 assert t.evaluate("document.activeElement.id==='stopCheck'")
                 t.keyboard.press('Enter')
             ready('#login');assert not calls
-        c.set_offline(True);signin();ready('#login');assert not calls
+            assert t.inner_text('#status').startswith(code),result
+        c.set_offline(True);signin();ready('#login');assert not calls and t.inner_text('#status').startswith('T01')
         c.set_offline(False)
         t.evaluate("window.mockResult='repeat'")
         tokens.add('duplicate')
         signin();ready('#login')
-        assert calls==['/auth/v1/token']
+        assert calls==['/auth/v1/token'] and t.inner_text('#status').startswith('T07')
         t.evaluate("window.mockResult='ok'")
         print('PASS simulated expiry, errors, timeout, keyboard cancellation in isolated widget flow')
     assert len(headings)==6 and t.is_visible('#signup')==public
@@ -325,7 +337,7 @@ with tempfile.TemporaryDirectory() as tmp,sync_playwright() as pw:
     c.set_offline(False);t.goto(base);assert export()==data
     cache(candidate,32 if standard else 31)
     print('PASS revalidation, sync, trust withdrawal and independent guest')
-    switch(guest);boot();t.goto(base);cache(guest,31 if standard else 27);assert export()==data
+    switch(guest);boot();t.goto(base);cache(guest,32 if (guest/"runtime/privacy.html").exists() else 31 if standard else 27);assert export()==data
     assert not t.query_selector('#profileEntry')
     assert t.evaluate("JSON.parse(localStorage['lwpt.pages.account.synthetic']).payload.stock")==73
     c.close();srv.shutdown()

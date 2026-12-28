@@ -150,6 +150,11 @@ if standard:
     for page in [panel,r/'index.html',r/'manifest.webmanifest',cfg,app]:
         edit(page,lambda v:v.replace('?v=pilot1','?v=accounts3'))
     s=s.replace('?v=pilot1','?v=accounts3')
+    if owner:
+        edit(panel,lambda html:once(html,'config.js?v=accounts3','config.js?v=accounts4'))
+        edit(cfg,lambda js:once(js,'app.mjs?v=accounts3','app.mjs?v=accounts4'))
+        s=once(s,'config.js?v=accounts3','config.js?v=accounts4')
+        s=once(s,'app.mjs?v=accounts3','app.mjs?v=accounts4')
 assets=sorted(p for p in r.rglob('*') if p.is_file() and p!=sw)
 assert len(assets)==32+standard
 # Fail closed on mixed releases, including during CDN propagation.
@@ -185,7 +190,7 @@ edit(out/'README.md',lambda s:s.replace('Aucun compte ni transfert automatique. 
 if standard:
     proof.update(captcha='test-only' if test_widget else 'off',accounts='standard',signup=True,rollback='409c72f89064d4400621cb9a514c78357361a461')
     if owner:
-        proof.update(accounts='owner-pilot',signup=False,captcha='turnstile',sitekey=privacy['SITE'])
+        proof.update(rollback='24ff55dcc5d98aae4c9e03d67ce575e79294d67b',accounts='owner-pilot',signup=False,captcha='turnstile',sitekey=privacy['SITE'])
     (out/'provenance.json').write_text(json.dumps(proof,indent=2)+'\n')
     if owner:
         edit(out/'README.md',lambda v:v+'\nClient propriétaire Turnstile. Notice disponible sur /privacy.html. Inscriptions fermées.\n')

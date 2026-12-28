@@ -63,46 +63,54 @@ def prepare(root,panel,app,once,test,owner):
     guard="""const siteKey=SITEKEY;
 const guardCopy=COPY;
 const checkWords=()=>guardCopy[$('locale').value]||guardCopy.fr;
+const reasons={
+ fr:'Hors connexion.|Chargement de Cloudflare impossible.|Démarrage de Cloudflare impossible.|Cadre de vérification inaccessible.|Vérification expirée. Réessaie.|Vérification annulée.|Vérification refusée par le serveur. Réessaie.|Vérification Cloudflare impossible.',
+ en:'Offline.|Cloudflare could not load.|Cloudflare could not start.|Verification frame unavailable.|Verification expired. Try again.|Verification cancelled.|Server rejected verification. Try again.|Cloudflare verification failed.',
+ es:'Sin conexión.|No se pudo cargar Cloudflare.|No se pudo iniciar Cloudflare.|Marco de verificación no disponible.|Verificación caducada. Vuelve a intentarlo.|Verificación cancelada.|El servidor rechazó la verificación. Inténtalo de nuevo.|Falló la verificación de Cloudflare.',
+ 'pt-BR':'Sem conexão.|Falha ao carregar a Cloudflare.|Falha ao iniciar a Cloudflare.|Quadro de verificação indisponível.|Verificação expirada. Tente novamente.|Verificação cancelada.|O servidor recusou a verificação. Tente novamente.|Falha na verificação da Cloudflare.',
+ it:'Offline.|Impossibile caricare Cloudflare.|Impossibile avviare Cloudflare.|Riquadro di verifica non disponibile.|Verifica scaduta. Riprova.|Verifica annullata.|Verifica rifiutata dal server. Riprova.|Verifica Cloudflare non riuscita.',
+ de:'Offline.|Cloudflare konnte nicht geladen werden.|Cloudflare konnte nicht starten.|Prüffenster nicht verfügbar.|Prüfung abgelaufen. Erneut versuchen.|Prüfung abgebrochen.|Server hat die Prüfung abgelehnt. Erneut versuchen.|Cloudflare-Prüfung fehlgeschlagen.'
+};
+const diagnostic=code=>code+' · '+(reasons[$('locale').value]||reasons.fr).split('|')[Number(code.slice(1))-1];
 function verifyHuman(){
   return new Promise((resolve,reject)=>{
     let closed=false,widget,script;
     const box=$('anti'),cancel=$('stopCheck'),previous=document.activeElement;
-    const done=value=>{
+    const done=(code,value)=>{
       if(closed)return;
       closed=true;
       clearTimeout(timer);
-      window.removeEventListener('offline',fail);
+      window.removeEventListener('offline',offline);
       cancel.onclick=null;
+      if(script){script.onload=script.onerror=null;if(!window.turnstile)script.remove()}
       try{if(widget!==undefined)window.turnstile.remove(widget)}catch{}
       $('challenge').replaceChildren();box.hidden=true;
       previous?.focus();
-      if(navigator.onLine && typeof value==='string' && value && value.length<=2048)resolve(value);
-      else reject(Error('challenge'));
+      if(!navigator.onLine)code='T01';
+      if(!code && typeof value==='string' && value.trim() && value.length<=2048)resolve(value);
+      else reject(Error(code||'T08'));
     };
-    const fail=()=>{done(null);return true};
-    const timer=setTimeout(fail,120000);
+    const offline=()=>done('T01');
+    const timer=setTimeout(()=>done(widget===undefined?'T02':'T05'),120000);
+    // Dynamic scripts are asynchronous. Turnstile.ready throws 3857 in that mode.
     const render=()=>{
       if(closed)return;
       try{
-        window.turnstile.ready(()=>{
-          if(closed)return;
-          try{
-            widget=window.turnstile.render('#challenge',{sitekey:siteKey,size:'compact',language:$('locale').value,
-              callback:done,'expired-callback':fail,'timeout-callback':fail,'error-callback':fail,
-              'response-field':false,retry:'never'});
-          }catch{fail()}
-        });
-      }catch{fail()}
+        widget=window.turnstile.render('#challenge',{sitekey:siteKey,size:'compact',language:$('locale').value,
+          callback:value=>done(null,value),'expired-callback':()=>done('T05'),'timeout-callback':()=>done('T05'),
+          'error-callback':code=>{done(String(code)==='200500'?'T04':'T08');return true},
+          'response-field':false,retry:'never'});
+      }catch{done('T03')}
     };
     $('antiText').textContent=checkWords()[0];cancel.textContent=checkWords()[2];
-    box.hidden=false;cancel.onclick=fail;cancel.focus();
-    window.addEventListener('offline',fail,{once:true});
-    if(!navigator.onLine)return fail();
+    box.hidden=false;cancel.onclick=()=>done('T06');cancel.focus();
+    window.addEventListener('offline',offline,{once:true});
+    if(!navigator.onLine)return offline();
     if(window.turnstile)return render();
     script=document.createElement('script');
     script.referrerPolicy='no-referrer';
     script.src='https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit';
-    script.onerror=()=>{script.remove();fail()};script.onload=render;
+    script.onerror=()=>done('T02');script.onload=render;
     document.head.append(script);
   });
 }
@@ -114,8 +122,10 @@ async function auth(path,body,bearer){
   return request('auth/v1/'+path,'POST',body,bearer);
 }""".replace('SITEKEY',json.dumps(site)).replace('COPY',json.dumps({k:v[1:4] for k,v in copy.items()},ensure_ascii=False))
     s=once(s,"const auth=(path,body,bearer)=>request('auth/v1/'+path,'POST',body,bearer);",guard)
-    s=once(s,"if(['rate','short','invalid'].includes(e.message))","if(e.message==='challenge')$('status').textContent=checkWords()[1];\n    else if(['rate','short','invalid'].includes(e.message))")
-    s=once(s,"    if(response.status===429)", "    if(data?.error_code==='captcha_failed'||data?.code==='captcha_failed')throw Error('challenge');\n    if(response.status===429)")
+    s=once(s,"if(['rate','short','invalid'].includes(e.message))","if(/^T0[1-8]$/.test(e.message))$('status').textContent=diagnostic(e.message);\n    else if(['rate','short','invalid'].includes(e.message))")
+    s=once(s,"    if(response.status===429)", "    if(data?.error_code==='captcha_failed'||data?.code==='captcha_failed')throw Error('T07');\n    if(response.status===429)")
     s=once(s,"function translate(){" ,"""function translate(){
   if(!$('anti').hidden){$('antiText').textContent=checkWords()[0];$('stopCheck').textContent=checkWords()[2]}""")
+    start=s.index('async function emailFlow(')
+    s=s[:start]+s[start:].replace("if(!navigator.onLine)throw Error();","if(!navigator.onLine)throw Error('T01');",2)
     app.write_text(s)
