@@ -6,7 +6,8 @@ here=Path(__file__).resolve().parent
 root=here.parents[2]
 origin='https://dokfa-tracker.github.io'
 out=Path(sys.argv[1]).resolve()
-standard=sys.argv[2:]==['--standard']
+test_widget=sys.argv[2:]==['--standard','--test-widget']
+standard=test_widget or sys.argv[2:]==['--standard']
 assert standard or len(sys.argv)==2
 if out.exists() or sys.flags.optimize or Path.cwd()!=root:
     raise SystemExit('Use a clean source checkout and a fresh output directory')
@@ -125,11 +126,19 @@ s=once(s,'  // Never cache personal',"""  // Use only the cached static document
   }
   // Never cache personal""")
 if standard:
+    run_path(str(here.parent/'standard/privacy.py'))['prepare'](r,panel,app,once,test_widget)
+    s=once(s,'...Object.keys(OCR),','...Object.keys(OCR), "privacy.html",')
+    s=once(s,'  // Never cache personal', '''  if(request.mode==="navigate" && url.origin+url.pathname===absolute("privacy.html") && !url.search){
+    event.respondWith(caches.open(CACHE).then(async cache=>
+      (await cache.match(absolute("privacy.html"))) || fetch(absolute("privacy.html"))));
+    return;
+  }
+  // Never cache personal''')
     for page in [panel,r/'index.html',r/'manifest.webmanifest',cfg,app]:
-        edit(page,lambda v:v.replace('?v=pilot1','?v=accounts1'))
-    s=s.replace('?v=pilot1','?v=accounts1')
+        edit(page,lambda v:v.replace('?v=pilot1','?v=accounts2'))
+    s=s.replace('?v=pilot1','?v=accounts2')
 assets=sorted(p for p in r.rglob('*') if p.is_file() and p!=sw)
-assert len(assets)==32
+assert len(assets)==32+standard
 # Fail closed on mixed releases, including during CDN propagation.
 s=once(s,'const requiredUrls', 'const pins='+json.dumps({p.relative_to(r).as_posix():'sha256-'+base64.b64encode(hashlib.sha256(p.read_bytes()).digest()).decode() for p in assets},sort_keys=True)+';\nconst requiredUrls')
 s=once(s,'integrity: OCR[path] || ""','integrity: OCR[path] || pins[path.split("?")[0]]')
@@ -144,20 +153,22 @@ m=out/'runtime.sha256'
 m.write_text(''.join(f'{sha(p)}  ./{p.relative_to(r)}\n' for p in files))
 wf=out/'.github/workflows/pages.yml'
 assert sha(wf)=='0aaa485f831d6fb3a3985bc1e114c9f94de752e2ed54f9f964c996c2798f36c9'
-w=once(wf.read_text(),' = 29',' = 33')
+w=once(wf.read_text(),' = 29',' = 34' if standard else ' = 33')
 w=once(w,'          cd runtime',f"""          test "$(sha256sum runtime.sha256 | cut -d' ' -f1)" = "{sha(m)}"
           test "$(sha256sum .github/workflows/pages.yml | cut -d' ' -f1)" = "$(jq -r .workflow_sha256 provenance.json)"
           jq -e '.source == "{proof['source']}" and .commit == "{proof['commit']}" and .origin == "{origin}" and .signup == false' provenance.json >/dev/null
           cd runtime""")
 if standard:
     w=once(w,'.signup == false','.signup == true and .accounts == "standard"')
+if test_widget:
+    w="name: Local mock only\non: workflow_dispatch\njobs:\n  disabled:\n    if: false\n    runs-on: ubuntu-latest\n    steps:\n      - run: exit 1\n"
 wf.write_text(w)
 proof.update(cache=stamp,accounts='owner-pilot',signup=False,google=True,manifest_sha256=sha(m),workflow_sha256=sha(wf),rollback='5c4a46a947de37e265bfd0e6cd19a0c06f8a9d4d')
 (out/'provenance.json').write_text(json.dumps(proof,indent=2)+'\n')
 edit(out/'README.md',lambda s:s.replace('Aucun compte ni transfert automatique. Le passage ultérieur à un compte sera une étape distincte.',"La racine reste en mode invité. Inscriptions fermées. Le serveur réserve les sauvegardes en ligne au pilote propriétaire. Aucun transfert automatique."))
 
 if standard:
-    proof.update(accounts='standard',signup=True,rollback='409c72f89064d4400621cb9a514c78357361a461')
+    proof.update(captcha='test-only' if test_widget else 'off',accounts='standard',signup=True,rollback='409c72f89064d4400621cb9a514c78357361a461')
     (out/'provenance.json').write_text(json.dumps(proof,indent=2)+'\n')
     edit(out/'README.md',lambda v:v.split("La racine reste en mode invité.")[0].replace(' · invité',' · compte facultatif')+
          "Le mode invité reste local. Pour utiliser un compte, ouvrir les réglages et choisir Créer un compte / Se connecter. Exporter le JSON avant toute copie volontaire vers un compte vide. Les préférences et portraits restent propres à l’appareil. Ne jamais partager codes, mots de passe ou sauvegardes.\n")
