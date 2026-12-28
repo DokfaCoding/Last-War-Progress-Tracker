@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="fr"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; base-uri 'none'; form-action 'none'; object-src 'none'; manifest-src 'self'; style-src 'unsafe-inline'; worker-src 'self'; script-src 'self' 'sha256-bAvw6RfBADOfMYFMkzGUEVNmOS/GWLClxvvDdOXj+wE=' 'sha256-s0fLeC392oXFaoDxnrU1glShZaTEMOKe+zI0GWhal8E='; img-src 'self' data: blob: https://cdn.lastwar-guide.org https://lastwargame.online; connect-src 'self' blob: https://rkxitpawkrvswktkcmgo.supabase.co/rest/v1/ocr_contributions"><meta name="referrer" content="no-referrer"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#101c30"><title>Last War Progress Tracker</title><link rel="manifest" href="manifest.webmanifest?v=1.16.5"><link rel="icon" type="image/png" sizes="192x192" href="app-icon-192.png?v=1.16.5"><link rel="apple-touch-icon" href="app-icon-192.png?v=1.16.5"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="application-name" content="Last War Progress Tracker"><meta name="apple-mobile-web-app-title" content="Last War Progress Tracker"><link rel="icon" sizes="32x32" href="app-icon-32.png?v=1.16.5"><script src="profiles/config.js?v=1.16.5"></script><script>
+<html lang="fr"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; base-uri 'none'; form-action 'none'; object-src 'none'; manifest-src 'self'; style-src 'unsafe-inline'; worker-src 'self'; script-src 'self' 'sha256-bAvw6RfBADOfMYFMkzGUEVNmOS/GWLClxvvDdOXj+wE=' 'sha256-c8qjCKVfud2E2cHri+dNi2m1iMq4xNZc2cKgWHXNbxs='; img-src 'self' data: blob: https://cdn.lastwar-guide.org https://lastwargame.online; connect-src 'self' blob: https://rkxitpawkrvswktkcmgo.supabase.co/rest/v1/ocr_contributions"><meta name="referrer" content="no-referrer"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#101c30"><title>Last War Progress Tracker</title><link rel="manifest" href="manifest.webmanifest?v=1.16.5"><link rel="icon" type="image/png" sizes="192x192" href="app-icon-192.png?v=1.16.5"><link rel="apple-touch-icon" href="app-icon-192.png?v=1.16.5"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="application-name" content="Last War Progress Tracker"><meta name="apple-mobile-web-app-title" content="Last War Progress Tracker"><link rel="icon" sizes="32x32" href="app-icon-32.png?v=1.16.5"><script src="profiles/config.js?v=1.16.5"></script><script>
 // The experimental account editor must never fall back to guest storage.
 const profileHost=location.origin==='http://127.0.0.1:4173' ||
   (location.origin==='https://dokfacoding.github.io' && location.pathname==='/Last-War-Progress-Tracker/index.html');
@@ -2529,7 +2529,13 @@ let vsCalcOpen=false,vsCalcCountsByDay={},vsCalcAlreadyByDay={},vsCalcDay=4,vsCa
 function vsCalcSeasonValue(){return vsCalcSeason===null?state.season:vsCalcSeason}
 function vsCalcRows(){return globalThis.LWInventory.vsDailyRows(vsCalcDay,vsCalcSeasonValue(),false,vsCalcOffseason4)}
 function vsCalcCounts(){return vsCalcCountsByDay[vsCalcDay]??={}}
-function vsCalcLabel(row){return esc(locale().startsWith("fr")?row.fr:row.en)}
+function vsCalcLabel(row){
+ if(language==="fr"||language==="en")return esc(language==="fr"?row.fr:row.en);
+ if(row.k==="chip")return esc(tr("Matériel de puces premium obtenu"));
+ if(row.k==="overlordShard")return esc(tr("Promotion du Suzerain"));
+ const name=resourceNames[row.k]??reservedOverlordResourceNames[row.k];
+ return esc(name?tr(name):tr(row.fr)===row.fr?row.en:tr(row.fr));
+}
 
 Object.assign(translations.en,{"Matériel de puces premium":"Premium chip materials","Coffre de choix de composants niv. 5":"Lv. 5 Drone Component Choice Chest","Coffre de choix : missile conseillé. Même barème VS que le coffre classique.":"Choice chest: missile recommended. Same VS rate as the standard chest.","Coffre de puces légendaire au choix":"Legendary Skill Chip Choice Chest","Coffres de drone — potentiel VS":"Drone chests — VS potential","Coffre de puces vert":"Green Skill Chip Chest","Coffre de puces bleu":"Blue Skill Chip Chest","Coffre de puces violet":"Purple Skill Chip Chest","Coffre de puces doré (UR)":"Gold (UR) Skill Chip Chest","Coffres à ouvrir (simulation)":"Chests to open (simulation)","Matériel de puces premium par coffre":"Premium materials per chest","Matériel de puces premium obtenu":"Premium materials gained","Points VS des coffres sélectionnés":"VS points from selected chests","Simuler tout le stock renseigné":"Simulate all recorded stock","Reporter ces coffres dans le VS":"Apply selected chests to VS","Le report remplace les quantités de ces actions dans le calculateur VS ; il ne modifie aucun stock.":"Applying replaces these action quantities in the VS calculator; no inventory is changed.","Stock non renseigné ou à actualiser":"Stock unknown or needs updating","Quantité supérieure au stock enregistré":"Quantity exceeds recorded stock","Coffres niveaux 6–7 (disponibilité non confirmée)":"Level 6–7 chests (availability unconfirmed)","Aucun stock n’est consommé par la simulation.":"Simulation does not consume stock.","Le stock de matériaux premium déjà possédés ne rapporte pas de points.":"Previously owned premium materials do not score points.","Seuls les coffres ouverts pendant la journée concernée rapportent ces points.":"Only chests opened during the relevant day earn these points.","Ajoute les captures Héros, Équipement et Drone (défilement si nécessaire).":"Add Hero, Gear and Drone inventory screenshots (scroll if needed).",...Object.fromEntries(vsComponentChestKeys.map((k,i)=>[vsChestNames[k],"Lv. "+(i+1)+" Drone Component Chest"]))});
 let vsChestDraft={};
@@ -2551,15 +2557,111 @@ function vsChestPanel(){
 }
 document.addEventListener("change",e=>{const k=e.target.dataset?.vsChestOpen;if(!vsChestKeys.includes(k))return;const n=e.target.value===""?0:Number(e.target.value);if(!Number.isSafeInteger(n)||n<0||n>1e12){alert(tr("Valeur invalide"));render();return}vsChestDraft[k]=n;vsCalcOpen=true;render()});
 document.addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;if(b.id==="vsChestUseStock"){for(const k of vsChestDayKeys(vsCalcDay))vsChestDraft[k]=vsChestCurrentStock(k)??0;vsCalcOpen=true;render()}if(b.id==="vsChestApply"){const plan=vsChestPlan(vsCalcDay,vsChestDraft);if(!plan)return;Object.assign(vsCalcCounts(),plan);vsCalcOpen=true;render()}});
+// Ephemeral VS scenario only. All groups read the same inventory snapshot.
+let vsWithoutGoal=false;
+const vsFilled=new WeakMap();
+const vsMaxWords={
+ fr:["Sans objectif","Tout utiliser","Tout utiliser pour ce jour","Reste","Saisie manuelle","Stock ou progression à renseigner ou actualiser","Les quantités sont remplacées, jamais ajoutées. Les coûts liés sont simulés ensemble. Les actions manuelles sont conservées. Chaque jour est indépendant.","Coût inconnu, arrêt au dernier palier documenté","Estimation selon les paliers enregistrés, le rang d’armement actuel et le plan de compétences choisi. Les coffres sont comptés une seule fois.","Avec prérequis","Stock partiel","Maximum simulé"],
+ en:["No target","Use all","Use all for this day","Left","Manual input","Enter or refresh stock or progress","Quantities are replaced, never added. Linked costs are simulated together. Manual actions are kept. Each day is independent.","Unknown cost, stopped at the last documented step","Estimate based on saved levels, current armament tier and selected skill plan. Chests count once.","With prerequisites","Partial stock","Simulated maximum"],
+ es:["Sin objetivo","Usar todo","Usar todo para este día","Saldo","Entrada manual","Indica o actualiza las existencias o el progreso","Las cantidades se sustituyen, no se suman. Los costes vinculados se simulan juntos. Se mantienen las acciones manuales. Cada día es independiente.","Coste desconocido, se detiene en el último paso documentado","Estimación según los niveles guardados, el rango de armamento actual y el plan de habilidades elegido. Cada cofre cuenta una vez.","Con requisitos","Existencias parciales","Máximo simulado"],
+ "pt-BR":["Sem meta","Usar tudo","Usar tudo neste dia","Saldo","Entrada manual","Informe ou atualize o estoque ou o progresso","As quantidades são substituídas, nunca somadas. Os custos vinculados são simulados juntos. As ações manuais são mantidas. Cada dia é independente.","Custo desconhecido, parada na última etapa documentada","Estimativa com base nos níveis salvos, no grau de armamento atual e no plano de habilidades escolhido. Cada baú conta uma vez.","Com pré-requisitos","Estoque parcial","Máximo simulado"],
+ it:["Senza obiettivo","Usa tutto","Usa tutto per questo giorno","Residuo","Inserimento manuale","Inserisci o aggiorna le scorte o i progressi","Le quantità vengono sostituite, mai sommate. I costi collegati si simulano insieme. Le azioni manuali restano invariate. Ogni giorno è indipendente.","Costo sconosciuto, arresto all’ultimo passo documentato","Stima basata sui livelli salvati, sul grado di armamento attuale e sul piano abilità scelto. Ogni forziere conta una volta.","Con prerequisiti","Scorte parziali","Massimo simulato"],
+ de:["Ohne Ziel","Alles nutzen","Alles für diesen Tag nutzen","Übrig","Manuelle Eingabe","Bestand oder Fortschritt eintragen oder aktualisieren","Mengen werden ersetzt, nie addiert. Zusammenhängende Kosten werden gemeinsam simuliert. Manuelle Aktionen bleiben erhalten. Jeder Tag ist unabhängig.","Kosten unbekannt, Stopp beim letzten belegten Schritt","Schätzung anhand gespeicherter Stufen, des aktuellen Rüstungsrangs und des gewählten Fertigkeitsplans. Jede Truhe zählt einmal.","Mit Voraussetzungen","Teilbestand","Simuliertes Maximum"]
+};
+function vsInventoryPlan(rows){
+ const api=LWInventory,res=state.resources,w=vsMaxWords[language],plan={},active=new Set(rows.map(r=>r.k));
+ const known=n=>Number.isSafeInteger(n)&&n>=0&&n<=1e12;
+ const stock=k=>known(vsChestCurrentStock(k))?dashStock(k):null;
+ const stocks=keys=>Object.fromEntries(keys.map(k=>[k,stock(k)]));
+ const put=(k,n,total,group=[k],note="")=>{
+  if(!active.has(k))return;
+  plan[k]=known(n)?{n,left:total-n,group,note}:{n:null,group,note:w[5]};
+ };
+ for(const k of ["UR","SSR","SR","ew","aw","medals","xp"])put(k,stock(k),stock(k));
+ const chestKeys=vsChestDayKeys(vsCalcDay);
+ for(const k of new Set(chestKeys.map(x=>vsCalcDay===1?"chip":x==="componentChoice5"?"component5":x))){
+  const keys=k==="chip"?chestKeys:k==="component5"?[k,"componentChoice5"]:[k];
+  const values=keys.map(stock),n=values.every(x=>x===null)?null:vsChestPlan(vsCalcDay,Object.fromEntries(keys.map(x=>[x,stock(x)??0])))?.[k];
+  put(k,n,n,[k],values.includes(null)?w[10]:"");
+  if(plan[k])plan[k].chests=keys;
+ }
+ if(active.has("droneParts")){
+  const keys=["droneParts","droneData"],s=stocks(keys),d=droneModel().level;
+  const cap=d&&state.hq!=null&&state.hq<30?Math.min(d.cap,state.hq*5):d?.cap;
+  const reach=d&&api.droneReach(d.from,d.segment,cap,s);
+  for(const k of keys)put(k,reach?.spent[k],s[k],keys,reach?tr("Niveau maximal accessible")+" · "+reach.level+" + "+reach.segment+"/5"+(reach.criticalPossible?" · "+tr("Points VS du lundi (estimation sans critique)"):""):"");
+ }
+ if(active.has("armCore")){
+  const keys=["armMaterial","armCore"],s=stocks([...keys,"oil"]),a=res.armamentProgress;
+  const reach=a&&api.armamentTierReach(a.tier,api.armamentBaseIndex(a.piece,a.percent),s);
+  for(const k of keys)put(k,reach?.spent[k],s[k],keys,reach?tr("Étapes financées par le stock")+" · "+(reach.end-api.armamentBaseIndex(a.piece,a.percent))+" · "+tr("Pétrole")+" −"+fmt(reach.spent.oil):"");
+ }
+ if(active.has("overlordBond")){
+  const keys=["overlordGuide","overlordCert"],a=res.gorilla,s=stocks(keys);
+  const training=a&&a.bond<=api.overlordBondCap(a.training)&&api.overlordTrainingPlan(a.training,a.bond,s);
+  const cap=a?api.overlordBondCap(training?.levels??a.training):null;
+  const b=stock("overlordBond"),bond=a&&a.bond<=cap&&known(b)?bondBudget(a.bond,cap,b,api.overlordBondCost):null;
+  const trainKeys=training?keys:[];
+  for(const k of keys)put(k,training?.spent[k],s[k],keys,training?.reason==="unknownCost"?w[7]:training?.levels.join(" / "));
+  const bondKeys=[...trainKeys,"overlordBond"];
+  put("overlordBond",bond?.cost.overlordBond,b,bondKeys,bond?bondLabel(bond.to)+(bond.unknown?" · "+w[7]:""):"");
+  const deployed=a&&Math.min(...(training?.levels??a.training))>=100&&(bond?.to??a.bond)>=11;
+  const prerequisites=deployed&&a.bond<11?bondKeys:deployed&&Math.min(...a.training)<100?trainKeys:[];
+  const shards=[stock("overlordShard"),stock("overlordGorillaShard")];
+  const total=shards.every(x=>x===null)?null:shards.reduce((n,x)=>n+(x??0),0);
+  let rank=a?.rank,cost=null;
+  if(deployed&&known(total)){
+   cost=0;
+   while(rank<60){
+    const next=api.overlordPromotionCost(a.rank,rank+1);
+    if(!known(next)||next>total)break;
+    rank++;cost=next;
+   }
+  }
+  const promoKeys=[...prerequisites,"overlordShard"];
+  put("overlordShard",cost,total,promoKeys,shards.includes(null)?w[10]:"");
+  const skill=stock("overlordSkill"),levels=a?.skills.slice();
+  if(deployed&&api.overlordSkillCaps(a.rank)[3]===0&&api.overlordSkillCaps(rank)[3]>0)levels[3]=1;
+  const skillPlan=deployed&&api.overlordSkillPlan(rank,levels,skill,a.secondary,a.armorTarget);
+  put("overlordSkill",skillPlan?.spent,skill,[...(rank>a?.rank?promoKeys:prerequisites),"overlordSkill"]);
+ }
+ return plan;
+}
+function vsMaxButton(k,p){
+ const w=vsMaxWords[language];
+ if(!p)return '<small>'+w[4]+'</small>';
+ const hint=[p.note,p.n===null?w[4]:w[11]+" · "+fmt(p.n)+" · "+w[3]+" "+fmt(p.left)].filter(Boolean).join(" · ");
+ return '<small>'+esc(hint)+'</small>'+(p.n===null?"":'<button type="button" data-vs-max="'+k+'">'+w[1]+(p.group.length>1?" · "+w[9]:"")+'</button>');
+}
+document.addEventListener("click",e=>{
+ const button=e.target.closest("[data-vs-max]");
+ if(!button)return;
+ const plan=vsInventoryPlan(vsCalcRows()),k=button.dataset.vsMax;
+ const counts=vsCalcCounts(),filled=vsFilled.get(counts)??new Set();
+ vsFilled.set(counts,filled);
+ for(const id of k==="all"?Object.keys(plan):plan[k]?.group??[]){
+  const p=plan[id];
+  if(p?.n==null){
+   if(filled.delete(id))counts[id]=0;
+   continue;
+  }
+  counts[id]=p.n;
+  filled.add(id);
+  for(const chest of p.chests??[])vsChestDraft[chest]=vsChestCurrentStock(chest)??0;
+ }
+ vsCalcOpen=true;render();
+});
 function vsCalculatorPanel(){
  const api=globalThis.LWInventory,p=api.cleanVS(state.resources.vs),t=x=>esc(tr(x)),counts=vsCalcCounts(),rows=vsCalcRows().sort((a,b)=>Number(b.completion==="speed")-Number(a.completion==="speed"));
+ const plan=vsInventoryPlan(rows),w=vsMaxWords[language];
+ const incomplete=Object.values(plan).some(x=>x.n===null||x.note===w[10]||x.note===w[7]);
  queueMicrotask(vsCalcRefresh);
- const items=rows.map(row=>{const rate=api.vsDailyRate(row,p),hero=Object.hasOwn(api.vsBase,row.k),override=hero?p.points[row.k]:p.dailyPoints[row.k];return '<div class="resource-item"><b>'+(hero?resourceLabel(row.k):resourceIcon(row.k)?'<span class="resource-label">'+resourceIcon(row.k)+vsCalcLabel(row)+'</span>':vsCalcLabel(row))+'</b><div class="resource-edit"><label>'+t("Quantité à dépenser")+'<input type="number" inputmode="numeric" min="0" max="1000000000000" step="1" data-vs-calc="'+row.k+'" value="'+(counts[row.k]??0)+'"></label><label>'+t("Pointage par bloc")+(row.unit>1?' · '+t("Bloc de")+' '+fmt(row.unit):"")+'<input type="number" inputmode="decimal" min="0" max="1000000000" step="any" data-vs-daily-rate="'+row.k+'" value="'+(override??"")+'" placeholder="'+(rate??"—")+'" '+(row.k==="diamond"?"disabled":"")+'></label></div><div class="row between"><small data-vs-row="'+row.k+'"></small><button type="button" data-vs-finish="'+row.k+'" hidden>'+t("Ajouter")+'</button></div><small data-vs-finish-hint="'+row.k+'"></small></div>'}).join("");
- return '<details class="panel snapshot-panel" id="vsCalcDetails" '+(vsCalcOpen?"open":"")+'><summary><b>'+t("Calculateur VS — tous les jours")+'</b></summary><p><small>'+t("Les quantités sont libres et ne modifient jamais tes stocks.")+'</small></p><p><small>'+resourceIcon("universalSpeed")+' '+t("Compléments de score : accélérateurs en priorité, puis actions comptables à l’unité. Les dépenses liées aux paliers restent en saisie manuelle.")+' '+t("Vérifie les accélérateurs et actions réellement disponibles en jeu.")+'</small></p><label>'+t("Barème de points VS")+'<select id="vsCalcProfile">'+bulkOptions([["base",tr("Points de base (sans technologie)")],["first",tr("Expert en duel — maximum (+100 %)")],["max",tr("Maître du Duel II — maximum (+150 %)")],["custom",tr("Barème personnalisé")]],p.profile)+'</select></label><div class="resource-edit"><label>'+t("Jour VS à simuler")+'<select id="vsCalcDay">'+bulkOptions([[1,tr("Lundi · Radar")],[2,tr("Mardi · Expansion")],[3,tr("Mercredi · Science")],[4,tr("Jeudi · Héros")],[5,tr("Vendredi · Mobilisation")],[6,tr("Samedi · Ennemi Buster")],[0,tr("Dimanche · Repos")]].map(([k,v])=>[String(k),v]),String(vsCalcDay))+'</select></label><label>'+t("Saison à simuler")+'<select id="vsCalcSeason">'+bulkOptions([["",tr("Saison du compte")],["0",tr("Avant S1")],...Array.from({length:15},(_,i)=>[String(i+1),tr("Saison")+" "+(i+1)])],vsCalcSeason===null?"":String(vsCalcSeason))+'</select></label></div>'+(vsCalcSeasonValue()===4?'<label class="spend-check"><input type="checkbox" id="vsCalcOffseason4" '+(vsCalcOffseason4?"checked":"")+'> '+t("Intersaison après S4 : armement débloqué") +'</label>':"")+'<div class="resource-edit"><label>'+t("Objectif personnel de points")+'<input type="number" inputmode="numeric" min="0" max="1000000000000" step="1" id="vsCalcGoal" value="'+p.goal+'"></label><label>'+t("Points déjà réalisés")+'<input type="number" inputmode="numeric" min="0" max="1000000000000" step="1" id="vsCalcAlready" value="'+(vsCalcAlreadyByDay[vsCalcDay]??0)+'"></label></div><div class="row"><button type="button" id="vsCalcStock">'+t("Remplir les stocks héros seulement")+'</button><button type="button" id="vsCalcClear">'+t("Effacer les quantités")+'</button></div><p><small>'+t("Maximum théorique des stocks saisis, sans contraintes de paliers, ni coffres, ni réserves stratégiques.")+'</small></p><div class="resource-item" id="vsCalcResult"></div><p><small>'+t("Les taux des profils complets incluent les bonus spécifiques de +50 % (radar, accélérateurs, etc.). Vérifie les valeurs en jeu.")+' '+t("Valeur modifiable pour ton serveur")+' · '+t("Les diamants achetés ne reçoivent aucun bonus de technologie.")+'</small></p>'+(vsCalcDay===1?'<p><small>'+t("Lundi : les fragments de héros sont éligibles dès S3 ; privilégier jeudi.")+'</small></p>':"")+(vsCalcDay===6?'<p><small>'+t("Pour les combats, saisis les éliminations et pertes selon les catégories du jeu. Ne compte pas deux fois une même élimination.")+'</small></p>':"")+(vsCalcDay===0?'<p>'+t("Aucun point VS le dimanche.")+'</p>':vsChestPanel()+'<div class="resource-list">'+items+'</div>')+'<p><small>'+t("Certaines actions nécessitent un déblocage ou un barème à vérifier (puces, XP, combats).")+' '+t("Arrondi par bloc de ressources ; la répartition des actions en jeu peut modifier le résultat.")+'</small></p>'+vsSettingsPanel()+'</details>';
+ const items=rows.map(row=>{const rate=api.vsDailyRate(row,p),hero=Object.hasOwn(api.vsBase,row.k),override=hero?p.points[row.k]:p.dailyPoints[row.k];return '<div class="resource-item"><b>'+(hero?resourceLabel(row.k):resourceIcon(row.k)?'<span class="resource-label">'+resourceIcon(row.k)+vsCalcLabel(row)+'</span>':vsCalcLabel(row))+'</b><div class="resource-edit"><label>'+t("Quantité à dépenser")+'<input type="number" inputmode="numeric" min="0" max="1000000000000" step="1" data-vs-calc="'+row.k+'" value="'+(counts[row.k]??0)+'"></label><label>'+t("Pointage par bloc")+(row.unit>1?' · '+t("Bloc de")+' '+fmt(row.unit):"")+'<input type="number" inputmode="decimal" min="0" max="1000000000" step="any" data-vs-daily-rate="'+row.k+'" value="'+(override??"")+'" placeholder="'+(rate??"—")+'" '+(row.k==="diamond"?"disabled":"")+'></label></div><div class="row between"><small data-vs-row="'+row.k+'"></small><button type="button" data-vs-finish="'+row.k+'" hidden>'+t("Ajouter")+'</button></div><small data-vs-finish-hint="'+row.k+'"></small>'+vsMaxButton(row.k,plan[row.k])+'</div>'}).join("");
+ return '<details class="panel snapshot-panel" id="vsCalcDetails" '+(vsCalcOpen?"open":"")+'><summary><b>'+t("Calculateur VS — tous les jours")+'</b></summary><p><small>'+t("Les quantités sont libres et ne modifient jamais tes stocks.")+'</small></p><p><small>'+w[6]+' '+w[8]+'</small></p><label>'+t("Barème de points VS")+'<select id="vsCalcProfile">'+bulkOptions([["base",tr("Points de base (sans technologie)")],["first",tr("Expert en duel — maximum (+100 %)")],["max",tr("Maître du Duel II — maximum (+150 %)")],["custom",tr("Barème personnalisé")]],p.profile)+'</select></label><div class="resource-edit"><label>'+t("Jour VS à simuler")+'<select id="vsCalcDay">'+bulkOptions([[1,tr("Lundi · Radar")],[2,tr("Mardi · Expansion")],[3,tr("Mercredi · Science")],[4,tr("Jeudi · Héros")],[5,tr("Vendredi · Mobilisation")],[6,tr("Samedi · Ennemi Buster")],[0,tr("Dimanche · Repos")]].map(([k,v])=>[String(k),v]),String(vsCalcDay))+'</select></label><label>'+t("Saison à simuler")+'<select id="vsCalcSeason">'+bulkOptions([["",tr("Saison du compte")],["0",tr("Avant S1")],...Array.from({length:15},(_,i)=>[String(i+1),tr("Saison")+" "+(i+1)])],vsCalcSeason===null?"":String(vsCalcSeason))+'</select></label></div>'+(vsCalcSeasonValue()===4?'<label class="spend-check"><input type="checkbox" id="vsCalcOffseason4" '+(vsCalcOffseason4?"checked":"")+'> '+t("Intersaison après S4 : armement débloqué") +'</label>':"")+'<label class="spend-check"><input type="checkbox" id="vsWithoutGoal" '+(vsWithoutGoal?"checked":"")+'> '+w[0]+'</label><div class="resource-edit">'+(vsWithoutGoal?"":'<label>'+t("Objectif personnel de points")+'<input type="number" inputmode="numeric" min="0" max="1000000000000" step="1" id="vsCalcGoal" value="'+p.goal+'"></label>')+'<label>'+t("Points déjà réalisés")+'<input type="number" inputmode="numeric" min="0" max="1000000000000" step="1" id="vsCalcAlready" value="'+(vsCalcAlreadyByDay[vsCalcDay]??0)+'"></label></div><div class="row">'+(Object.keys(plan).length?'<button type="button" class="primary" data-vs-max="all">'+w[2]+'</button>':"")+(!vsWithoutGoal&&rows.some(r=>r.k==="UR")?'<button type="button" id="vsCalcStock">'+t("Remplir les stocks héros seulement")+'</button>':"")+'<button type="button" id="vsCalcClear">'+t("Effacer les quantités")+'</button></div>'+(incomplete?'<p class="warn"><small>'+w[10]+' · '+w[5]+'</small></p>':"")+'<div class="resource-item" id="vsCalcResult"></div><p><small>'+t("Les taux des profils complets incluent les bonus spécifiques de +50 % (radar, accélérateurs, etc.). Vérifie les valeurs en jeu.")+' '+t("Valeur modifiable pour ton serveur")+' · '+t("Les diamants achetés ne reçoivent aucun bonus de technologie.")+'</small></p>'+(vsCalcDay===1?'<p><small>'+t("Lundi : les fragments de héros sont éligibles dès S3 ; privilégier jeudi.")+'</small></p>':"")+(vsCalcDay===6?'<p><small>'+t("Pour les combats, saisis les éliminations et pertes selon les catégories du jeu. Ne compte pas deux fois une même élimination.")+'</small></p>':"")+(vsCalcDay===0?'<p>'+t("Aucun point VS le dimanche.")+'</p>':vsChestPanel()+'<div class="resource-list">'+items+'</div>')+'<p><small>'+t("Certaines actions nécessitent un déblocage ou un barème à vérifier (puces, XP, combats).")+' '+t("Arrondi par bloc de ressources ; la répartition des actions en jeu peut modifier le résultat.")+'</small></p>'+vsSettingsPanel()+'</details>';
 }
 function vsCalcResult(){const api=globalThis.LWInventory;return api.vsDailyCalculate(vsCalcDay,vsCalcSeasonValue(),vsCalcCounts(),state.resources.vs,{},vsCalcAlreadyByDay[vsCalcDay]??0,vsCalcOffseason4)}
 function vsExactPairsHtml(r){
- if(r.partial||!r.remaining)return "";
+ if(vsWithoutGoal||r.partial||!r.remaining)return "";
  const api=globalThis.LWInventory,t=x=>esc(tr(x)),pairs=api.vsExactPairs(r.rows,r.remaining);
  if(!pairs.length)return "";
  return '<div><b>'+t("Combinaisons exactes de deux actions")+'</b>'+pairs.map((pair,i)=>'<div class="resource-item"><small>'+pair.map(x=>vsCalcLabel(r.rows.find(row=>row.k===x.k))+' + '+fmt(x.quantity)).join(' · ')+'</small><button type="button" data-vs-pair="'+i+'">'+t("Ajouter cette combinaison")+'</button></div>').join("")+'<small>'+t("Quantités théoriques, sans contrainte de stock.")+'</small></div>';
@@ -2568,13 +2670,15 @@ function vsCalcRefresh(){
  const el=document.getElementById("vsCalcResult");if(!el)return;
  const api=globalThis.LWInventory,t=x=>esc(tr(x)),r=vsCalcResult();
  if(!r){el.textContent=tr("Score invalide ou trop élevé.");for(const b of document.querySelectorAll("[data-vs-finish]"))b.hidden=true;return}
- for(const v of r.rows){const row=document.querySelector('[data-vs-row="'+v.k+'"]'),btn=document.querySelector('[data-vs-finish="'+v.k+'"]'),hint=document.querySelector('[data-vs-finish-hint="'+v.k+'"]'),add=api.vsFinishQuantity(v,r.remaining);if(row)row.textContent=v.score===null?tr("Barème manquant"):fmt(v.score)+" pts";if(btn)btn.hidden=!add||r.partial||v.k==="diamond";if(hint)hint.textContent=!v.completion?tr("Calcul manuel uniquement : quantité liée à un palier ou à une action non libre."):add&&!r.partial?tr("Quantité supplémentaire pour atteindre l’objectif")+" : "+fmt(add.quantity)+" · "+(add.excess===0?tr("Objectif exact"):tr("Écart après ajout")+" : +"+fmt(add.excess)):""}
- el.innerHTML='<small>'+t("Points des dépenses saisies")+'</small><h3>'+fmt(r.total)+'</h3><small>'+t("Total avec points déjà réalisés")+'</small><h2>'+fmt(r.combined)+'</h2><p class="'+(r.remaining?"warn":"ok")+'">'+t(r.remaining?"Points manquants":"Surplus")+' : '+fmt(r.remaining||r.surplus)+'</p>'+(!r.remaining&&!r.surplus&&!r.partial?'<small class="ok">'+t("Objectif exact")+'</small>':"")+(r.partial?'<small class="warn">'+t("Total partiel : certaines ressources sont exclues ou sans barème.")+'</small>':"")+vsExactPairsHtml(r);
+ const tracked=new Set(inventoryKeys);
+ for(const v of r.rows){const row=document.querySelector('[data-vs-row="'+v.k+'"]'),btn=document.querySelector('[data-vs-finish="'+v.k+'"]'),hint=document.querySelector('[data-vs-finish-hint="'+v.k+'"]'),add=api.vsFinishQuantity(v,r.remaining);if(row)row.textContent=v.score===null?tr("Barème manquant"):fmt(v.score)+" pts";if(btn)btn.hidden=vsWithoutGoal||!add||r.partial||v.k==="diamond";if(hint)hint.textContent=vsWithoutGoal||tracked.has(v.k)&&!v.completion?"":!v.completion?tr("Calcul manuel uniquement : quantité liée à un palier ou à une action non libre."):add&&!r.partial?tr("Quantité supplémentaire pour atteindre l’objectif")+" : "+fmt(add.quantity)+" · "+(add.excess===0?tr("Objectif exact"):tr("Écart après ajout")+" : +"+fmt(add.excess)):""}
+ el.innerHTML='<small>'+t("Points des dépenses saisies")+'</small><h3>'+fmt(r.total)+'</h3><small>'+t("Total avec points déjà réalisés")+'</small><h2>'+fmt(r.combined)+'</h2>'+(vsWithoutGoal?"":'<p class="'+(r.remaining?"warn":"ok")+'">'+t(r.remaining?"Points manquants":"Surplus")+' : '+fmt(r.remaining||r.surplus)+'</p>'+(!r.remaining&&!r.surplus&&!r.partial?'<small class="ok">'+t("Objectif exact")+'</small>':""))+(r.partial?'<small class="warn">'+t("Total partiel : certaines ressources sont exclues ou sans barème.")+'</small>':"")+vsExactPairsHtml(r);
 }
 document.addEventListener("toggle",e=>{if(e.target.id==="vsCalcDetails"){vsCalcOpen=e.target.open;vsCalcRefresh()}if(e.target.id==="xpCalcDetails")xpCalcOpen=e.target.open},true);
-document.addEventListener("input",e=>{const el=e.target,k=el.dataset?.vsCalc;if(k&&vsCalcRows().some(r=>r.k===k)||el.id==="vsCalcAlready"){const n=el.value===""?0:Number(el.value);if(k)vsCalcCounts()[k]=n;else vsCalcAlreadyByDay[vsCalcDay]=n;vsCalcRefresh()}});
+document.addEventListener("input",e=>{const el=e.target,k=el.dataset?.vsCalc;if(k&&vsCalcRows().some(r=>r.k===k)||el.id==="vsCalcAlready"){const n=el.value===""?0:Number(el.value);if(k){vsFilled.get(vsCalcCounts())?.delete(k);vsCalcCounts()[k]=n}else vsCalcAlreadyByDay[vsCalcDay]=n;vsCalcRefresh()}});
 document.addEventListener("change",e=>{const el=e.target,api=globalThis.LWInventory,p=api.cleanVS(state.resources.vs);
- if(el.id==="vsCalcDay"){vsCalcDay=Number(el.value);vsCalcOpen=true;render()}
+ if(el.id==="vsWithoutGoal"){vsWithoutGoal=el.checked;vsCalcOpen=true;render()}
+ else if(el.id==="vsCalcDay"){vsCalcDay=Number(el.value);vsCalcOpen=true;render()}
  else if(el.id==="vsCalcSeason"){vsCalcSeason=el.value===""?null:Number(el.value);vsCalcOffseason4=false;vsCalcOpen=true;render()}
  else if(el.id==="vsCalcOffseason4"){vsCalcOffseason4=el.checked;vsCalcOpen=true;render()}
  else if(el.id==="vsCalcGoal"){const n=Number(el.value);if(el.value===""||!Number.isSafeInteger(n)||n<0||n>1e12){alert(tr("Valeur invalide"));el.value=p.goal;return}p.goal=n;vsSave(p)}
@@ -2584,6 +2688,7 @@ document.addEventListener("change",e=>{const el=e.target,api=globalThis.LWInvent
 document.addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;
  if(b.id==="openVSCalculator"){vsSettingsOpen=true;goVS();return}
  if(b.id==="vsCalcStock"||b.id==="vsCalcClear"){const api=globalThis.LWInventory,counts=vsCalcCounts();for(const row of vsCalcRows()){if(b.id==="vsCalcClear")counts[row.k]=0;else if((Object.hasOwn(api.vsBase,row.k)||row.k==="xp")&&!state.resources.staleStocks?.[row.k])counts[row.k]=Math.max(0,dashStock(row.k)??0)}for(const el of document.querySelectorAll("[data-vs-calc]"))el.value=counts[el.dataset.vsCalc]??0;vsCalcRefresh();return}
+ if(vsWithoutGoal&&(b.dataset.vsPair!==undefined||b.dataset.vsFinish))return;
  if(b.dataset.vsPair!==undefined){const r=vsCalcResult(),pair=r&&!r.partial&&globalThis.LWInventory.vsExactPairs(r.rows,r.remaining)[Number(b.dataset.vsPair)];if(!pair)return;const counts=vsCalcCounts();for(const x of pair){counts[x.k]=(counts[x.k]||0)+x.quantity;const el=document.querySelector('[data-vs-calc="'+x.k+'"]');if(el)el.value=counts[x.k]}vsCalcRefresh();return}
  if(b.dataset.vsFinish){const r=vsCalcResult(),row=r?.rows.find(x=>x.k===b.dataset.vsFinish),a=r&&!r.partial&&globalThis.LWInventory.vsFinishQuantity(row,r.remaining);if(!a)return;const counts=vsCalcCounts(),n=(counts[row.k]||0)+a.quantity;if(n>1e12)return;counts[row.k]=n;const el=document.querySelector('[data-vs-calc="'+row.k+'"]');if(el)el.value=n;vsCalcRefresh();return}
  if(b.id==="xpToVS"){const n=globalThis.LWInventory.heroXpCost(xpCalcFrom,xpCalcTo);if(n===null)return;vsCalcDay=4;vsCalcCounts().xp=n*xpCalcCount;goVS()}
