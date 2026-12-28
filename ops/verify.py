@@ -49,6 +49,8 @@ for icon in manifest['icons']:
 for name in files:
     if name.endswith('.html'):
         for src in re.findall(r'<script[^>]+src="([^"]+)"', (target/name).read_text()):
+            if name=='profiles/index.html' and src=='../offline.js?v=1.16.5' and 'offline.js' in files:
+                continue
             if (Path(name).parent/src.split('?')[0]).as_posix() not in files:
                 raise SystemExit('Unexpected script route')
 sw = (target/'sw.js').read_text()

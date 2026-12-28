@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="fr"><meta charset="utf-8"><meta name="referrer" content="no-referrer"><meta name="viewport" content="width=device-width,initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; frame-src 'self'; worker-src 'self'; script-src 'self'; object-src 'none'; style-src 'unsafe-inline'; connect-src http://127.0.0.1:54321 https://rkxitpawkrvswktkcmgo.supabase.co; base-uri 'none'; form-action 'none'">
-<title>Tracker · Profil</title>
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; manifest-src 'self'; frame-src 'self'; worker-src 'self'; script-src 'self'; object-src 'none'; style-src 'unsafe-inline'; connect-src http://127.0.0.1:54321 https://rkxitpawkrvswktkcmgo.supabase.co; base-uri 'none'; form-action 'none'">
+<link rel="manifest" href="../manifest.webmanifest"><title>Tracker · Profil</title>
 <style>
 *{box-sizing:border-box}body{background:#101d2a;color:#eff6ff;margin:0;font:16px/1.5 system-ui}
 main{max-width:430px;padding:22px;margin:auto}h1,h2{margin:12px 0;font-size:1.5rem}
@@ -15,7 +15,7 @@ main:has(#work:not([hidden])){max-width:none;padding:0}
 #work>p,main:has(#work:not([hidden]))>output{padding:6px 12px}
 main:has(#work:not([hidden]))>h1{display:none}
 </style>
-<main><aside hidden id="labNotice">LABORATOIRE LOCAL · Données fictives</aside>
+<main><div id="installBox" data-panel="yes" hidden style="text-align:center;margin:4px auto;max-width:32rem;padding:0 6px"><button type="button" id="offlineInstall" aria-controls="installHelp" style="width:auto;max-width:100%;min-height:44px;white-space:normal;font-size:.9rem"></button><small id="installHelp" role="status" aria-live="polite" style="display:block;overflow-wrap:anywhere"></small></div><aside hidden id="labNotice">LABORATOIRE LOCAL · Données fictives</aside>
 <h1>Ma progression</h1>
 <output id="status" aria-live="polite">Comptes désactivés.</output>
 <section id="entry" hidden>
@@ -75,4 +75,4 @@ main:has(#work:not([hidden]))>h1{display:none}
 <button id="draft">Exporter ce brouillon et ses éléments locaux</button>
 <button class="primary" id="accept">Enregistrer ce profil complet</button>
 <button id="discard">Annuler les modifications</button>
-</section></main><script src="./config.js?v=1.16.5"></script><script type="module" src="./app.mjs"></script></html>
+</section></main><script src="../offline.js?v=1.16.5" defer></script><script src="./config.js?v=1.16.5"></script><script type="module" src="./app.mjs"></script></html>
