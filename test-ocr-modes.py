@@ -3,7 +3,7 @@ from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from browser_wait import wait_until
 from playwright.sync_api import sync_playwright
-import base64, json, threading, os, re
+import base64, json, threading, os, re, ssl, subprocess, hashlib, tempfile
 
 root = Path.cwd()
 
@@ -20,11 +20,21 @@ class Handler(SimpleHTTPRequestHandler):
         pass
 
 server = ThreadingHTTPServer(('127.0.0.1',0),Handler)
-threading.Thread(target=server.serve_forever,daemon=True).start()
 url = f'http://127.0.0.1:{server.server_port}/'
+opts=dict(args=['--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1'])
+if os.environ.get('PILOT_LOOPBACK')=='1':
+    tmp=tempfile.TemporaryDirectory()
+    cert=Path(tmp.name)/'cert';priv=Path(tmp.name)/'priv'
+    subprocess.run(['openssl','req','-x509','-newkey','ec','-pkeyopt','ec_paramgen_curve:prime256v1','-nodes','-days','1','-subj','/CN=localhost','-addext','subjectAltName=DNS:dokfa-tracker.github.io','-keyout',priv,'-out',cert],check=True)
+    pin=base64.b64encode(hashlib.sha256(subprocess.check_output(['openssl','pkey','-in',priv,'-pubout','-outform','DER'])).digest()).decode()
+    tls=ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER);tls.load_cert_chain(cert,priv)
+    server.socket=tls.wrap_socket(server.socket,server_side=True)
+    url='https://dokfa-tracker.github.io/'
+    opts=dict(proxy={'server':'http://127.0.0.1:1','bypass':'dokfa-tracker.github.io'},
+              args=['--disable-quic','--host-resolver-rules=MAP dokfa-tracker.github.io 127.0.0.1:'+str(server.server_port)+', MAP * ~NOTFOUND','--ignore-certificate-errors-spki-list='+pin])
+threading.Thread(target=server.serve_forever,daemon=True).start()
 with sync_playwright() as p:
-    browser = p.chromium.launch(executable_path=os.getenv('CHROMIUM_PATH'),
-        args=['--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1'])
+    browser = p.chromium.launch(executable_path=os.getenv('CHROMIUM_PATH'),**opts)
     hits=[]
     # Reconstruct synthetic points only from the built-in visual classifiers.
     icons,stars=[json.loads(line.split('=',1)[1].strip().rstrip(';'))

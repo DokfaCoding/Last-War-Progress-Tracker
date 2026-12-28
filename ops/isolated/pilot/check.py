@@ -1,0 +1,247 @@
+"""Exercise final bytes on a loopback alias, including SW upgrade + rollback.
+Run from source root with two paths: guest and candidate distribution roots.
+All Auth/REST responses intercepted. No direct access to any service.
+"""
+import sys,os,json,base64,ssl,hashlib,time,threading,tempfile,subprocess,functools
+from pathlib import Path
+from urllib.parse import urlsplit,parse_qs
+from http.server import ThreadingHTTPServer,SimpleHTTPRequestHandler
+from playwright.sync_api import sync_playwright
+guest,candidate=[Path(v).resolve() for v in sys.argv[1:]]
+base='https://dokfa-tracker.github.io/'
+panel=base+'profiles/index.html'
+api='https://rkxitpawkrvswktkcmgo.supabase.co/'
+assert hashlib.sha256((guest/'runtime.sha256').read_bytes()).hexdigest()=='f4b59dafd40bc5771236a5ea21010bb16620973269f58d6b113c3c1de2b8ed49'
+for folder in [guest,candidate]:
+    subprocess.run(['sha256sum','--quiet','-c','../runtime.sha256'],cwd=folder/'runtime',check=True)
+key="localStorage.getItem('rain.hero.progress.v1')"
+expected=[12345678,23456789,34567890]
+class Server(ThreadingHTTPServer):
+    request_queue_size=64
+class Handler(SimpleHTTPRequestHandler):
+    def log_message(self,*args):pass
+    def end_headers(self):
+        self.send_header('Cache-Control','no-store')
+        super().end_headers()
+def wait_until(t,js,timeout=18000):
+    end=time.monotonic()+timeout/1000
+    while not t.evaluate(js):
+        assert time.monotonic()<end,js
+        t.wait_for_timeout(80)
+def click(s):t.locator(s).first.evaluate('e=>e.click()')
+def download(s):
+    with t.expect_download() as d:click(s)
+    return json.loads(d.value.path().read_text())
+def export():
+    click('#nav [data-tab=rules]')
+    return download('#export')
+def load(data,yes,kind):
+    dialogs=[]
+    def answer(d):
+        dialogs.append(d.type)
+        d.accept() if yes else d.dismiss()
+    t.on('dialog',answer)
+    click('#nav [data-tab=rules]')
+    with t.expect_file_chooser() as chooser:click('#import')
+    chooser.value.set_files(dict(name='synthetic.json',mimeType='application/json',buffer=json.dumps(data).encode()))
+    wait_until(t,"document.querySelector('#file').value===''")
+    t.remove_listener('dialog',answer)
+    assert dialogs==[kind]
+def cache(folder,n):
+    wait_until(t,'!!navigator.serviceWorker.controller')
+    hashes=t.evaluate("""async()=>{const keys=await caches.keys();if(keys.length!==1)throw Error('stale');const c=await caches.open(keys[0]);return Promise.all((await c.keys()).map(async k=>[k.url,Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",await (await c.match(k)).arrayBuffer()))).map(n=>n.toString(16).padStart(2,"0")).join("")]))}""")
+    assert len(hashes)==n and sum('/ocr/' in u for u,h in hashes)==6
+    for u,h in hashes:
+        assert u.startswith(base) and hashlib.sha256((folder/'runtime'/urlsplit(u).path.lstrip('/')).read_bytes()).hexdigest()==h
+    print('PASS cache',n)
+def switch(folder):
+    link.unlink()
+    link.symlink_to(folder/'runtime',target_is_directory=True)
+    t.evaluate("async()=>{const r=await navigator.serviceWorker.ready;await r.update()}")
+    wait_until(t,"async()=>!!(await navigator.serviceWorker.ready).waiting")
+    c.close()
+def boot(offline=False):
+    global c,t
+    c=pw.chromium.launch_persistent_context(str(d/'user'),executable_path=os.environ['CHROMIUM_PATH'],
+        offline=offline,proxy={'server':'http://127.0.0.1:1','bypass':'dokfa-tracker.github.io'},
+        args=['--disable-background-networking','--disable-quic','--host-resolver-rules=MAP dokfa-tracker.github.io 127.0.0.1:'+str(srv.server_port)+', MAP * ~NOTFOUND','--ignore-certificate-errors-spki-list='+pin],
+        locale='fr-FR',is_mobile=True,has_touch=True,viewport=dict(width=375,height=760))
+    c.set_default_timeout(16000)
+    c.on('request',lambda req:origins.add(urlsplit(req.url).hostname))
+    c.route(api+'**',handle)
+    t=c.new_page()
+    t.on('pageerror',lambda e:errors.append(str(e)[:80]))
+    t.on('console',lambda m:errors.append(m.text[:70]) if 'Content Security Policy' in m.text and 'image' not in m.text else None)
+    t.add_init_script("window.trackerTestConfig={mode:'loopback',anon:'mock'}")
+def handle(route):
+    global challenge,record
+    q=route.request
+    u=urlsplit(q.url)
+    h={'Access-Control-Allow-Origin':base.rstrip('/'),'Access-Control-Allow-Headers':'authorization,apikey,content-type,prefer','Access-Control-Allow-Methods':'GET,POST,PATCH,PUT,OPTIONS'}
+    if q.method=='OPTIONS':return route.fulfill(status=204,headers=h)
+    p=u.path
+    calls.append(p)
+    user=dict(id='synthetic',email=email,email_confirmed_at=True,is_anonymous=False,identities=[dict(provider='google',identity_data=dict(email=email,email_verified=True))])
+    if p.endswith('/authorize'):
+        args=parse_qs(u.query)
+        assert args['redirect_to']==[panel] and args['code_challenge_method']==['s256'] and args['provider']==['google']
+        challenge=args['code_challenge'][0]
+        return route.fulfill(body='mock',content_type='text/html')
+    body=q.post_data_json if q.post_data else None
+    if p.endswith('/token') or p.endswith('/verify'):
+        if 'pkce' in u.query:
+            assert base64.urlsafe_b64encode(hashlib.sha256(body['code_verifier'].encode()).digest()).decode().rstrip('=')==challenge
+        if p.endswith('/verify'):assert body['token']=='01234567' and body['type'] in ('invite','recovery')
+        result=dict(user=user,access_token='synthetic-session')
+    elif p.endswith('/user'):result=user
+    elif p.endswith('/logout') or p.endswith('/recover'):result={}
+    elif p.endswith('/lwpt_profile_access'):result=user['id'] if admit else None
+    elif p.endswith('/lwpt_player_progress'):
+        assert admit
+        if q.method=='POST':
+            assert record is None and body['payload']==data
+            record=dict(user_id=user['id'],revision='1',payload=body['payload'])
+        elif q.method=='PATCH':
+            assert record and body['expected_revision']==record['revision']
+            record=dict(user_id=user['id'],revision=str(int(record['revision'])+1),payload=body['payload'])
+        else:assert q.method=='GET'
+        result=[record] if record else []
+    else:raise AssertionError(p)
+    route.fulfill(body=json.dumps(result),content_type='application/json',headers=h)
+def signin():
+    t.fill('#email',email)
+    t.fill('#password','synthetic-only')
+    t.click('#login')
+def google(fail=False):
+    t.fill('#email',email)
+    t.click('#google')
+    t.wait_for_url(api+'auth/v1/authorize**')
+    t.goto(panel+('?error=access_denied' if fail else '?code='+'z'*36))
+    wait_until(t,"location.search==='' && !sessionStorage.getItem('lwpt.pages.pkce.v1')")
+def ready(selector):
+    t.wait_for_selector(selector)
+    wait_until(t,"document.body.dataset.ready==='yes'")
+def scan():
+    assert not t.evaluate('!!window.Tesseract')
+    t.locator('#nav [data-tab=history]').first.evaluate('e=>e.click()')
+    t.locator('[data-power-action=wall]').first.click()
+    image=t.evaluate("""values=>{
+        const c=document.createElement('canvas'), g=c.getContext('2d');
+        c.width=691; c.height=1000;
+        g.fillStyle='#222'; g.fillRect(0,0,691,1000);
+        values.forEach((v,i)=>{
+            const y=110+i*255;
+            g.fillStyle='rgb(250,185,140)'; g.fillRect(0,y,691,45);
+            g.fillStyle='#fcb120'; g.fillRect(29,y+58,25,22);
+            g.fillStyle='white'; g.font='bold 32px Arial';
+            g.fillText(String(v),80,y+85);
+        });
+        return c.toDataURL().split(',')[1];
+    }""",expected)
+    t.set_input_files('#powerWallFile',dict(name='synthetic.png',mimeType='image/png',
+                                            buffer=base64.b64decode(image)))
+    wait_until(t,'powerDraft.rows.length===3 && !powerDraft.busy',timeout=30000)
+    assert t.evaluate(key)==before
+    return t.evaluate('powerDraft.rows.map(r=>Number(r.value))')
+admit=False
+email='synthetic@example.invalid'
+calls=[];errors=[];origins=set();record=None
+with tempfile.TemporaryDirectory() as tmp,sync_playwright() as pw:
+    d=Path(tmp)
+    link=d/'site';link.symlink_to(guest/'runtime',target_is_directory=True)
+    priv=d/'priv';cert=d/'cert'
+    subprocess.run(['openssl','req','-x509','-newkey','ec','-pkeyopt','ec_paramgen_curve:prime256v1','-nodes','-days','1','-subj','/CN=localhost','-addext','subjectAltName=DNS:dokfa-tracker.github.io','-keyout',priv,'-out',cert],check=True)
+    pin=base64.b64encode(hashlib.sha256(subprocess.check_output(['openssl','pkey','-in',priv,'-pubout','-outform','DER'])).digest()).decode()
+    tls=ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER);tls.load_cert_chain(cert,priv)
+    srv=Server(('127.0.0.1',0),functools.partial(Handler,directory=str(link)))
+    srv.socket=tls.wrap_socket(srv.socket,server_side=True)
+    threading.Thread(target=srv.serve_forever,daemon=True).start()
+    boot();t.goto(base);cache(guest,27)
+    click('#setupGuest');click('#setupSkip')
+    if t.query_selector('#setupHome'):click('#setupHome')
+    t.reload()
+    t.evaluate("state.server=1033;state.stock=71;state.resources.shared.component5={...state.resources.shared.component5,stock:5};state.powerHistory=powerApplyPlan([],{date:'2025-01-02',values:[11111111,22222222]},'manual');save()")
+    data=export();assert len(data['heroes'])==31 and len(data['squads'])==3 and len(data['powerHistory'])==2
+    switch(candidate)
+    boot();t.goto(base);cache(candidate,31)
+    assert export()==data and not t.query_selector('#profileEntry') and not t.evaluate('!!window.trackerProfiles')
+    assert t.evaluate("""async()=>{const m=await(await fetch('manifest.webmanifest?v=pilot1')).json();for(const icon of m.icons){let img=new Image;img.src=icon.src;await img.decode();if(img.width!==parseInt(icon.sizes))return false}return ['id','scope','start_url'].every(k=>m[k]==='./') && (await navigator.serviceWorker.ready).scope===location.href}""")
+    load({'version':999},True,'alert');assert export()==data
+    load(dict(data,server=99),False,'confirm');assert export()==data
+    load(data,True,'confirm');assert export()==data
+    langs=['en','es','pt-BR','it','de','fr']
+    for lang in langs:
+        click('#languageToggle');click('[data-language="'+lang+'"]')
+        assert t.evaluate('document.documentElement.lang')==lang
+    assert not calls
+    print('PASS guest upgrade, icons, JSON, cancellation, six languages')
+    t.goto(base+'profiles/');ready('#login')
+    headings=set()
+    for lang in langs:
+        t.select_option('#locale',lang);headings.add(t.inner_text('h1'))
+        assert t.evaluate('document.documentElement.scrollWidth<=innerWidth')
+    assert len(headings)==6 and not t.is_visible('#signup')
+    click('#signup');ready('#login');assert not calls
+    for flow in ['invite','recover']:
+        t.fill('#email',email);t.click('#'+flow);ready('#confirm')
+        t.fill('#code','01234567');t.fill('#newPassword','synthetic-only');t.click('#confirm')
+        ready('#login')
+    assert calls.count('/auth/v1/verify')==2
+    signin();ready('#login')
+    assert '/rest/v1/rpc/lwpt_profile_access' in calls and '/rest/v1/lwpt_player_progress' not in calls
+    google(True);ready('#login')
+    google();ready('#login')
+    assert '/rest/v1/lwpt_player_progress' not in calls
+    print('PASS invitation and recovery OTP, signup off, login + PKCE denied without admission, cancel')
+    admit=True;google();ready('#backup')
+    assert record is None and t.is_disabled('#copy')
+    assert download('#backup')==data
+    t.check('#consent');t.click('#copy');ready('#tracker')
+    assert record['payload']==data
+    t.click('#logout');ready('#login')
+    t.check('#trust');signin();ready('#tracker');assert t.is_visible('#untrust')
+    assert 'synthetic-session' not in t.evaluate('JSON.stringify([localStorage,sessionStorage])')
+    count=len(calls)
+    c.close()
+    boot(True);t.goto(base);assert export()==data and not t.evaluate('navigator.onLine')
+    before=t.evaluate(key)
+    assert scan()==expected
+    t.goto(panel);ready('#tracker')
+    assert not t.is_visible('#sync')
+    t.click('#tracker')
+    f=t.frame_locator('#mount iframe')
+    f.locator('#nav [data-tab=gear]').first.evaluate('e=>e.click()')
+    assert f.locator('#view').evaluate("e=>window.innerWidth===document.documentElement.scrollWidth")
+    f.locator('#view').evaluate('e=>{state.stock=72;save()}')
+    t.click('#accept');ready('#tracker')
+    assert download('#export')['stock']==72 and record['payload']['stock']==71
+    assert t.evaluate(key)==before and len(calls)==count
+    print('PASS cold offline guest, 3 OCR powers, trusted editor, dirty local state')
+    c.set_offline(False);ready('#login')
+    assert len(calls)==count and not t.is_visible('#tracker')
+    t.check('#trust');signin();ready('#tracker')
+    assert record['payload']['stock']==72 and record['revision']=='2'
+    # Stage a new local change while a second device advances the same row.
+    t.click('#tracker')
+    f=t.frame_locator('#mount iframe')
+    f.locator('#nav [data-tab=gear]').first.wait_for(state='attached')
+    f.locator('#view').evaluate('e=>{state.stock=73;save()}')
+    record=dict(record,revision='3',payload=dict(record['payload'],stock=74))
+    t.click('#accept');ready('#conflict')
+    assert t.is_disabled('#tracker') and t.is_disabled('#sync')
+    assert download('#export')['stock']==73 and download('#remote')['stock']==74
+    assert record['revision']=='3'
+    print('PASS independent changes, conflict locked and both JSON exports')
+    t.click('#untrust');ready('#login')
+    c.set_offline(True);t.goto(panel);ready('#login')
+    assert not t.is_visible('#tracker')
+    c.set_offline(False);t.goto(base);assert export()==data
+    cache(candidate,31)
+    print('PASS revalidation, sync, trust withdrawal and independent guest')
+    switch(guest);boot();t.goto(base);cache(guest,27);assert export()==data
+    assert not t.query_selector('#profileEntry')
+    assert t.evaluate("JSON.parse(localStorage['lwpt.pages.account.synthetic']).payload.stock")==73
+    c.close();srv.shutdown()
+    assert not errors,errors[:3]
+    assert 'dokfacoding.github.io' not in origins
+    print('PASS rollback, account and guest preserved, no legacy requests')
