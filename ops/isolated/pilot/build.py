@@ -7,7 +7,8 @@ root=here.parents[2]
 origin='https://dokfa-tracker.github.io'
 out=Path(sys.argv[1]).resolve()
 test_widget=sys.argv[2:]==['--standard','--test-widget']
-standard=test_widget or sys.argv[2:]==['--standard']
+owner=sys.argv[2:]==["--standard","--turnstile-owner"]
+standard=owner or test_widget or sys.argv[2:]==['--standard']
 assert standard or len(sys.argv)==2
 if out.exists() or sys.flags.optimize or Path.cwd()!=root:
     raise SystemExit('Use a clean source checkout and a fresh output directory')
@@ -52,7 +53,7 @@ p=r/'index.html'
 s=once(p.read_text(),'<script src="profiles/config.js?v=1.16.5"></script>','')
 s=once(s,'const profileEntry=self===top && !!window.trackerProfiles;', 'const profileEntry=false;')
 s=splice(s,'function profileLink(){','/* Appearance is independent','function profileLink(){return ""}\n')
-if standard:
+if standard and not owner:
     s=once(s,'const profileEntry=false;', 'const profileEntry=self===top;')
     s=once(s,'function profileLink(){return ""}',"""function profileLink(){
   return '<a class="primary" id="profileEntry" href="./profiles/index.html">'+esc(tr("Créer un compte / Se connecter"))+'</a>';
@@ -126,7 +127,19 @@ s=once(s,'  // Never cache personal',"""  // Use only the cached static document
   }
   // Never cache personal""")
 if standard:
-    run_path(str(here.parent/'standard/privacy.py'))['prepare'](r,panel,app,once,test_widget)
+    if owner:
+        edit(cfg,lambda v:once(v,'signup:true, google:true, standard:true','signup:false, google:true, ownerPilot:true'))
+        source=once(app.read_text(),'!window.trackerProfiles?.standard || window.trackerProfiles.signup!==true','!window.trackerProfiles?.ownerPilot || window.trackerProfiles.signup!==false')
+        source=once(source,"['login','signup','resume','recover','resumeRecovery']","['login','recover','resumeRecovery']")
+        source=once(source,"if(!['signup','recovery'].includes(pending))","if(pending!=='recovery')")
+        app.write_text(source)
+        edit(panel,lambda v:v.replace('id="signup"','id="signup" hidden').replace('id="resume"','id="resume" hidden'))
+    privacy=run_path(str(here.parent/'standard/privacy.py'))
+    privacy['prepare'](r,panel,app,once,test_widget,owner)
+    if owner:
+        assert app.read_text().count(privacy['SITE'])==1
+        assert not any(b'1x00000000000000000000AA' in f.read_bytes() for f in r.rglob('*') if f.is_file())
+        assert 'challenges.cloudflare.com' not in (r/'index.html').read_text()
     s=once(s,'...Object.keys(OCR),','...Object.keys(OCR), "privacy.html",')
     s=once(s,'  // Never cache personal', '''  if(request.mode==="navigate" && url.origin+url.pathname===absolute("privacy.html") && !url.search){
     event.respondWith(caches.open(CACHE).then(async cache=>
@@ -135,8 +148,8 @@ if standard:
   }
   // Never cache personal''')
     for page in [panel,r/'index.html',r/'manifest.webmanifest',cfg,app]:
-        edit(page,lambda v:v.replace('?v=pilot1','?v=accounts2'))
-    s=s.replace('?v=pilot1','?v=accounts2')
+        edit(page,lambda v:v.replace('?v=pilot1','?v=accounts3'))
+    s=s.replace('?v=pilot1','?v=accounts3')
 assets=sorted(p for p in r.rglob('*') if p.is_file() and p!=sw)
 assert len(assets)==32+standard
 # Fail closed on mixed releases, including during CDN propagation.
@@ -158,7 +171,9 @@ w=once(w,'          cd runtime',f"""          test "$(sha256sum runtime.sha256 |
           test "$(sha256sum .github/workflows/pages.yml | cut -d' ' -f1)" = "$(jq -r .workflow_sha256 provenance.json)"
           jq -e '.source == "{proof['source']}" and .commit == "{proof['commit']}" and .origin == "{origin}" and .signup == false' provenance.json >/dev/null
           cd runtime""")
-if standard:
+if owner:
+    w=once(w,'.signup == false',f'.signup == false and .google == true and .accounts == "owner-pilot" and .captcha == "turnstile" and .sitekey == "{privacy["SITE"]}"')
+elif standard:
     w=once(w,'.signup == false','.signup == true and .accounts == "standard"')
 if test_widget:
     w="name: Local mock only\non: workflow_dispatch\njobs:\n  disabled:\n    if: false\n    runs-on: ubuntu-latest\n    steps:\n      - run: exit 1\n"
@@ -169,6 +184,11 @@ edit(out/'README.md',lambda s:s.replace('Aucun compte ni transfert automatique. 
 
 if standard:
     proof.update(captcha='test-only' if test_widget else 'off',accounts='standard',signup=True,rollback='409c72f89064d4400621cb9a514c78357361a461')
+    if owner:
+        proof.update(accounts='owner-pilot',signup=False,captcha='turnstile',sitekey=privacy['SITE'])
     (out/'provenance.json').write_text(json.dumps(proof,indent=2)+'\n')
+    if owner:
+        edit(out/'README.md',lambda v:v+'\nClient propriétaire Turnstile. Notice à valider avant publication. Inscriptions fermées.\n')
+        sys.exit(0)
     edit(out/'README.md',lambda v:v.split("La racine reste en mode invité.")[0].replace(' · invité',' · compte facultatif')+
          "Le mode invité reste local. Pour utiliser un compte, ouvrir les réglages et choisir Créer un compte / Se connecter. Exporter le JSON avant toute copie volontaire vers un compte vide. Les préférences et portraits restent propres à l’appareil. Ne jamais partager codes, mots de passe ou sauvegardes.\n")
