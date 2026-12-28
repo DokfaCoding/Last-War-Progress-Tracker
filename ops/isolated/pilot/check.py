@@ -273,7 +273,11 @@ with tempfile.TemporaryDirectory() as tmp,sync_playwright() as pw:
     assert 'synthetic-session' not in t.evaluate('JSON.stringify([localStorage,sessionStorage])')
     count=len(calls)
     c.close()
-    boot(True);t.goto(base);assert export()==data and not t.evaluate('navigator.onLine')
+    boot(True);c.set_offline(True);t.goto(base)
+    cold=export()
+    print('Cold start',t.evaluate('navigator.onLine'),[k for k in data.keys()|cold.keys() if data.get(k)!=cold.get(k)])
+    assert cold==data
+    assert not t.evaluate('navigator.onLine')
     if standard:
         with t.expect_popup() as popup:t.locator('.privacyLink:visible').first.click()
         policy=popup.value
@@ -281,6 +285,9 @@ with tempfile.TemporaryDirectory() as tmp,sync_playwright() as pw:
         for lang in langs:
             policy.click('nav a[href="#'+lang+'"]')
             assert policy.is_visible('section[id="'+lang+'"]')
+            shown=policy.inner_text('section:visible')
+            assert all(word in shown for word in ['Christopher Javaux (Dokfa)','24','GitHub Pages','Google','Brevo','Supabase','Cloudflare','CNIL','TLS'])
+            assert policy.evaluate('document.documentElement.scrollWidth<=innerWidth')
             assert policy.locator('section:visible a[href^="mailto:"]').get_attribute('href')=='mailto:lastwar.progress.tracker@gmail.com'
         policy.close()
         print('PASS offline notice and six language anchors')

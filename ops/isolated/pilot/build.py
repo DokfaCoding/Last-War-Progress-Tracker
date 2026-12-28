@@ -188,7 +188,7 @@ if standard:
         proof.update(accounts='owner-pilot',signup=False,captcha='turnstile',sitekey=privacy['SITE'])
     (out/'provenance.json').write_text(json.dumps(proof,indent=2)+'\n')
     if owner:
-        edit(out/'README.md',lambda v:v+'\nClient propriétaire Turnstile. Notice à valider avant publication. Inscriptions fermées.\n')
+        edit(out/'README.md',lambda v:v+'\nClient propriétaire Turnstile. Notice disponible sur /privacy.html. Inscriptions fermées.\n')
         sys.exit(0)
     edit(out/'README.md',lambda v:v.split("La racine reste en mode invité.")[0].replace(' · invité',' · compte facultatif')+
          "Le mode invité reste local. Pour utiliser un compte, ouvrir les réglages et choisir Créer un compte / Se connecter. Exporter le JSON avant toute copie volontaire vers un compte vide. Les préférences et portraits restent propres à l’appareil. Ne jamais partager codes, mots de passe ou sauvegardes.\n")
