@@ -84,7 +84,10 @@ with tempfile.TemporaryDirectory() as tmp,sync_playwright() as pw:
     assert stored
     old=c.new_page();old.goto(base)
     serve(candidate);update();wait_until(t,waiting)
-    assert not t.evaluate(visible)
+    if "trackerUpdate" in (prev/"runtime/offline.js").read_text():
+        wait_until(t,visible)
+    else:
+        assert not t.evaluate(visible)
     old.close();assert t.evaluate(waiting)
     c.close()
     boot(True);t.goto(base);cache(candidate,32)
