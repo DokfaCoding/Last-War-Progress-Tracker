@@ -43,9 +43,10 @@ def boot(offline=False,desktop=False):
     c.set_default_timeout(16000)
 
     c.route("**/*",lambda r:r.continue_() if r.request.url.startswith(base) and r.request.method=="GET" else r.abort())
+    c.add_init_script("addEventListener('securitypolicyviolation',e=>console.error('Content Security Policy '+e.violatedDirective))")
     t=c.new_page()
     t.on('pageerror',lambda e:errors.append(str(e)[:80]))
-    t.on('console',lambda m:errors.append(m.text[:70]) if 'Content Security Policy' in m.text and 'image' not in m.text else None)
+    t.on('console',lambda m:errors.append(m.text[:70]) if 'Content Security Policy' in m.text else None)
 with tempfile.TemporaryDirectory() as tmp,sync_playwright() as pw:
     d=Path(tmp)
     link=d/'site';link.symlink_to(candidate/'runtime',target_is_directory=True)
@@ -57,9 +58,46 @@ with tempfile.TemporaryDirectory() as tmp,sync_playwright() as pw:
     srv.socket=tls.wrap_socket(srv.socket,server_side=True)
     threading.Thread(target=srv.serve_forever,daemon=True).start()
 
-    boot();t.goto(base);cache(candidate,32)
+    # Optional second path exercises a real waiting worker with all clients closed.
+    if len(sys.argv)>2:
+        previous=Path(sys.argv[2]).resolve()
+        link.unlink();link.symlink_to(previous/'runtime',target_is_directory=True)
+        boot();t.goto(base);cache(previous,32)
+        link.unlink();link.symlink_to(candidate/'runtime',target_is_directory=True)
+        t.evaluate("async()=>{const r=await navigator.serviceWorker.ready;await r.update()}")
+        wait_until(t,"async()=>!!(await navigator.serviceWorker.ready).waiting")
+        c.close()
+    boot(bool(len(sys.argv)>2));t.goto(base);cache(candidate,32)
     ev=lambda code:t.evaluate(code)
     t.set_default_timeout(4000)
+    poses=set()
+    def picture(selector):
+        assert not ev('navigator.onLine')
+        owl=t.locator(selector)
+        pos=owl.evaluate('''async e=>{
+            const style=getComputedStyle(e),img=new Image;
+            img.src=style.backgroundImage.slice(5,-2);
+            await img.decode();
+            if(!img.src.startsWith('data:image/webp;')||img.naturalWidth!==300||img.naturalHeight!==300||e.clientWidth<60)throw Error('atlas');
+            return style.backgroundPosition.replaceAll("0px","0%");
+        }''')
+        poses.add(pos)
+        return pos
+    def snap(name):
+        if os.getenv('PREVIEW'):
+            t.wait_for_timeout(320)
+            t.screenshot(path=os.path.join(os.environ['PREVIEW'],name+'.png'))
+    def legal(lang,settings=False):
+        assert not t.locator('header .privacyLink,body>.privacyLink').count()
+        for scope in ['main>footer']+(['#view'] if settings else []):
+            link=t.locator(scope+' .privacyLink:visible')
+            assert link.count()==1 and link.get_attribute('href')=='/privacy.html#'+lang
+            assert link.bounding_box()['height']>=44
+            link.scroll_into_view_if_needed()
+            assert link.evaluate('e=>{const b=e.getBoundingClientRect();return b.left>=0&&b.right<=innerWidth}')
+    legal('fr')
+    c.close();boot(True);t.goto(base)
+    assert not ev('navigator.onLine')
     def guide(k,photos=0):
         b=t.locator('#view button[data-help="'+k+'"]')
         assert b.count()==1 and b.is_visible(),(k,errors,ev("Array.from(document.querySelectorAll('.lwHelp'),x=>x.dataset.help)"))
@@ -68,6 +106,10 @@ with tempfile.TemporaryDirectory() as tmp,sync_playwright() as pw:
         assert t.is_visible('#taskHelp') and ev("document.activeElement.matches('#taskHelp .exit')")
         assert ev("document.querySelector('#taskHelp ol').scrollWidth<=document.querySelector('#taskHelp ol').clientWidth")
         assert 3<=t.locator('#taskHelp li').count()<=4
+        pos=picture('#taskHelp .owl')
+        if k in ['report','wall','inventory']:assert pos=='0% 100%'
+        if k=='dashboard':assert pos=='0% 0%'
+        if k=='report':snap('owl-rapport')
         if photos:
             assert t.locator('#taskHelp .photo').count()==photos
             for photo in t.locator('#taskHelp .photo').all():
@@ -92,11 +134,21 @@ with tempfile.TemporaryDirectory() as tmp,sync_playwright() as pw:
     c.close();boot(True);t.goto(base)
     assert not ev('navigator.onLine')
     seen={}
+    t.evaluate('scrollTo(0,0)');snap('owl-dashboard')
+    t.set_viewport_size({'width':320,'height':690})
     for lang in ['fr','es','it','pt-BR','de','en']:
         click('#languageToggle');click('[data-language="'+lang+'"]')
         for k in 'dashboard squads history heroes gear drone gorilla armament vs rules resources inventory'.split():
             click('#nav [data-tab='+k+']' if k!='inventory' else '[data-resource-section=inventory]')
             seen.setdefault(k,set()).add(guide(k))
+        click('#nav [data-tab=rules]')
+        legal(lang,True)
+        t.locator('server-calendar #help').click()
+        assert picture('server-calendar dialog .owl')=='100% 0%'
+        if lang=='fr':snap('owl-calendar')
+        t.keyboard.press('Escape')
+        if lang=='fr':
+            t.evaluate('scrollTo(0,document.body.scrollHeight)');snap('owl-footer')
         print('offline',lang)
     assert all(len(s)==6 for s in seen.values()),seen.keys()
     assert not errors,errors
@@ -104,11 +156,14 @@ with tempfile.TemporaryDirectory() as tmp,sync_playwright() as pw:
     ev('''()=>{const d=document.createElement("dialog");d.className="spend-dialog";d.innerHTML="<fieldset><legend></legend></fieldset>";document.body.append(d);d.showModal()}''')
     t.locator('.spend-dialog .lwHelp').click()
     assert t.is_visible('#taskHelp')
+    assert picture('#taskHelp .owl')=='100% 100%' and len(poses)==4
     t.keyboard.press('Escape');wait_until(t,"!document.querySelector('#taskHelp').open")
     assert t.is_visible('.spend-dialog')
     c.close();boot(True,True);t.goto(base)
+    click('#nav [data-tab=rules]');legal('en',True)
     click('#nav [data-tab=squads]');guide('squads',2)
     click('#nav [data-tab=vs]');guide('vs')
     assert not errors,errors
+    print('PASS offline atlas and calendar, no CSP violations', sorted(poses))
     print('PASS desktop, nested dialogs, zoom, focus and storage')
     c.close();srv.shutdown()
