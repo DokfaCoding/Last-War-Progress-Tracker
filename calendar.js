@@ -45,13 +45,13 @@ const serverCalendar = (() => {
     future:['À venir','Upcoming','Próximo','A seguir','In arrivo','Demnächst'],
     past:['Passé','Past','Pasado','Passado','Passato','Vergangen'],
     week:['Semaine','Week','Semana','Semana','Settimana','Woche'],
-    local:['Une saison par serveur sur ce navigateur, hors JSON et synchronisation.','One season per server in this browser, outside JSON and sync.','Una temporada por servidor en este navegador, fuera del JSON y la sincronización.','Uma temporada por servidor neste navegador, fora do JSON e da sincronização.','Una stagione per server in questo browser, esclusa da JSON e sincronizzazione.','Eine Saison je Server in diesem Browser, ohne JSON-Export oder Synchronisierung.'],
+    local:['Enregistré sur ce navigateur uniquement, une saison par serveur, sans export JSON ni synchronisation.','Saved only in this browser, one season per server, without JSON export or sync.','Se guarda solo en este navegador, una temporada por servidor, sin exportación JSON ni sincronización.','Salvo só neste navegador, uma temporada por servidor, sem exportação JSON nem sincronização.','Salvato solo in questo browser, una stagione per server, senza esportazione JSON né sincronizzazione.','Nur in diesem Browser gespeichert, eine Saison je Server, ohne JSON-Export oder Synchronisierung.'],
     session:['Aperçu temporaire dans ce panneau, perdu à la fermeture.','Temporary preview in this panel, lost when closed.','Vista temporal en este panel, se pierde al cerrar.','Prévia temporária neste painel, perdida ao fechar.','Anteprima temporanea, persa alla chiusura del pannello.','Temporäre Vorschau bis zum Schließen dieses Bereichs.'],
     preview:['Calculer','Calculate','Calcular','Calcular','Calcola','Berechnen'],
     note:['Dates manuelles, sans effet sur la progression. Aucune fin de saison déduite.','Manual dates do not affect progress. No season end is inferred.','Fechas manuales sin efecto en el progreso. No se calcula el fin de temporada.','Datas manuais sem efeito no progresso. O fim da temporada não é calculado.','Date manuali senza effetti sui progressi. Nessuna fine stagione dedotta.','Manuelle Daten ändern den Fortschritt nicht. Kein berechnetes Saisonende.'],
     first:['Choisis la saison à suivre indépendamment de ta progression.','Choose the season to track independently of your progress.','Elige la temporada sin cambiar tu progreso.','Escolha a temporada sem alterar o progresso.','Scegli la stagione senza cambiare i progressi.','Wähle die Saison unabhängig von deinem Fortschritt.'],
-    second:['Saisis les dates connues en UTC. Les deux débuts utilisent la même heure de reset.','Enter known UTC dates. Both starts use the same reset time.','Introduce fechas conocidas en UTC. Ambos inicios usan la misma hora de reinicio.','Informe as datas conhecidas em UTC. Ambos os inícios usam o mesmo horário de reinício.','Inserisci date note in UTC. Entrambi gli inizi usano la stessa ora di reset.','Trage bekannte UTC-Daten ein. Beide Phasen beginnen zur selben Reset-Uhrzeit.'],
-    third:['Chaque phase commence au jour 1. Le fuseau change seulement les dates affichées.','Each phase starts on day 1. The zone only changes displayed dates.','Cada fase empieza el día 1. La zona solo cambia las fechas mostradas.','Cada fase começa no dia 1. O fuso altera apenas as datas exibidas.','Ogni fase inizia al giorno 1. Il fuso cambia solo le date visualizzate.','Jede Phase beginnt mit Tag 1. Die Zeitzone ändert nur die Anzeige.'],
+    second:['Saisis les dates en UTC avec la même heure de reset pour les deux phases.','Enter UTC dates with the same reset time for both phases.','Indica las fechas en UTC con la misma hora de reinicio para ambas fases.','Informe as datas em UTC com o mesmo horário de reinício para ambas as fases.','Inserisci le date in UTC con la stessa ora di reset per entrambe le fasi.','Gib die UTC-Daten mit derselben Reset-Zeit für beide Phasen ein.'],
+    third:['Chaque phase repart au jour 1 et la deuxième semaine débute au jour 8.','Each phase starts on day 1 and its second week begins on day 8.','Cada fase empieza el día 1 y su segunda semana comienza el día 8.','Cada fase começa no dia 1 e a segunda semana começa no dia 8.','Ogni fase inizia il giorno 1 e la seconda settimana comincia il giorno 8.','Jede Phase beginnt an Tag 1 und die zweite Woche an Tag 8.'],
     edit:['Modifier les dates','Edit dates','Editar fechas','Editar datas','Modifica date','Daten bearbeiten']
   };
   const framed=self!==top;
@@ -86,24 +86,44 @@ const serverCalendar = (() => {
         .bar{margin-top:12px;flex-wrap:wrap}
         summary{color:#83ead3;margin-top:10px}details[open] summary{display:none}
         ul{list-style:none;padding:0;margin:10px 0 0}
-        li{border-top:1px solid #33485b;padding:9px 3px;font-size:13px}
+        ul li{border-top:1px solid #33485b;padding:9px 3px;font-size:13px}
         li.now,.current{color:#83ead3;background:#153c46}
         li.past{color:#b5c6d8}
         li span{text-align:right}
         .current{padding:10px;border-radius:10px;font-size:16px;font-weight:bold}
-        #alert{color:#ffd486}dialog{max-width:min(92vw,390px);border:1px solid #51718b;background:#102235;color:white;border-radius:16px}
-        dialog::backdrop{background:#030913bb}dialog b{color:#83ead3}
+        #alert{color:#ffd486}dialog{width:min(94vw,410px);max-width:94vw;max-height:90dvh;padding:0;border:1px solid #45617b;background:#0d1c2c;color:white;border-radius:18px;font:15px/1.35 system-ui}
+        dialog::backdrop{background:#030913bf}
+        dialog header{padding:10px;background:#162c43;position:sticky;top:0;z-index:1}
+        dialog img{width:40px;height:40px;border-radius:50%}
+        dialog button{flex:none;width:44px;font-size:22px}
+        ol{padding:18px 13px;margin:0;list-style:none}
+        ol li{position:relative;border:0;padding:0;gap:12px;font-size:inherit}
+        ol li:nth-child(2){flex-direction:row-reverse}
+        ol li+li{margin-top:28px}
+        ol li+li:before{content:"";position:absolute;left:calc(50% - 8px);top:-23px;width:16px;height:18px;background:#82ead1;clip-path:polygon(40% 0,60% 0,60% 62%,89% 37%,100% 52%,50% 100%,0 52%,11% 37%,40% 62%)}
+        .sample{position:relative;flex:0 0 38%;background:#172f47;border:1px solid #395975;border-radius:12px;padding:17px 6px 10px;text-align:center;color:#84eed2;font-weight:700}
+        .sample b{position:absolute;top:-6px;left:-4px;background:#ffd16a;color:#142336;border-radius:8px;width:24px;line-height:24px;font-size:14px}
+        .sample div{background:#0d1c2c;padding:5px 1px;border-radius:6px;margin-top:3px}
+        .sample i{font-style:normal;color:#c9deed;font-size:12px}
+        ol li:last-child .sample{flex-basis:44%}
+        #storage{display:block;margin:8px 0;padding:8px 10px;background:#18344a;border-left:3px solid #83ead3;color:#e6f5ff}
+        #storage.temp{border-color:#ffd16a;color:#ffe29b}
         @media(max-width:360px){.pair{grid-template-columns:1fr}}
       </style><article>
         <header><h2>${l('title')}${server?' · #'+Number(server):''}</h2>
         <button id="help" aria-label="${l('title')} ?" aria-haspopup="dialog">?</button></header>
-        <dialog aria-labelledby="how"><h2 id="how">${l('title')}</h2>
-        ${['first','second','third'].map((k,i)=>`<p><b>${i+1} · </b>${l(k)}</p>`).join('')}
-        <button autofocus>${esc(tr('Fermer'))}</button></dialog>
-        <small>${l(zone)}</small><div id="alert" role="alert"></div>
+        <dialog aria-labelledby="how"><header><img src="app-icon-192.png?v=1.16.11" alt=""><h2 id="how">${l('title')}</h2>
+          <button autofocus aria-label="${esc(tr('Fermer'))}">×</button></header>
+          <ol tabindex="0">
+            <li><div class="sample" aria-hidden="true"><b>1</b><i>${esc(tr('Saison'))}</i><div>S3　▾</div></div>${l('first')}</li>
+            <li><div class="sample" aria-hidden="true"><b>2</b><i><svg width="16" height="16" viewBox="0 0 16 16" style="vertical-align:middle" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="1" y="3" width="14" height="12" rx="2"/><path d="M5 1v4m6-4v4M1 7h14"/></svg> 01 / 01</i><div>02:00 UTC</div></div>${l('second')}</li>
+            <li><div class="sample" aria-hidden="true"><b>3</b><i>${l('week')} 2</i><div>${esc(tr('Jour'))} 8</div></div>${l('third')}</li>
+          </ol></dialog>
+        <small id="storage" class="${framed?'temp':''}">${l(zone)}</small><div id="alert" role="alert"></div>
         <div id="content"></div></article>`;
       const dialog=q('dialog');
-      q('#help').onclick=()=>dialog.showModal();
+      q('#help').onclick=()=>{dialog.showModal();dialog.scrollTop=0};
+      dialog.onclose=()=>q('#help').focus({preventScroll:true});
       q('dialog button').onclick=()=>dialog.close();
       if(!Number.isInteger(server)||server<1||server>99999){q('#content').textContent=l('need');return}
       const error=()=>q('#alert').textContent=l('error');

@@ -86,7 +86,10 @@ with tempfile.TemporaryDirectory() as tmp,sync_playwright() as pw:
     fill('2027-01-11','2026-12-28')
     assert 'Semaine 2 · Jour 8' in el('#status').inner_text(),(errors,ui.inner_text())
     assert not el('dialog').is_visible()
+    t.set_viewport_size({'width':320,'height':640})
     el('#help').click();assert el('dialog').is_visible()
+    assert el('ol .sample').count()==3 and el('dialog button').evaluate('e=>e.matches(":focus")')
+    if os.getenv('PREVIEW'):el('dialog').screenshot(path=os.path.join(os.environ['PREVIEW'],'aide-calendrier.png'))
     t.keyboard.press('Escape')
     assert el('#help').evaluate('e=>e.matches(":focus")')
     el('summary').click();el('#start').fill('2027-01-12');el('#cancel').click()
@@ -100,27 +103,33 @@ with tempfile.TemporaryDirectory() as tmp,sync_playwright() as pw:
     server('9876');assert el('#start').input_value()==''
     fill('2027-03-27')
     el('#zone').select_option('Europe/Paris')
-    assert '03:00' in el('li').nth(0).inner_text() and '04:00' in el('li').nth(1).inner_text()
+    assert '03:00' in el('ul li').nth(0).inner_text() and '04:00' in el('ul li').nth(1).inner_text()
     server('1033');assert export()==original
     # Changing the existing profile server explicitly saves the normalized profile.
     stored=ev('localStorage.getItem(key)')
     c.close();boot(True);t.clock.set_fixed_time('2027-01-11T02:00:00Z');t.goto(base);settings()
     ui=t.locator('server-calendar')
     assert not ev('navigator.onLine') and 'Semaine 1 · Jour 1' in el('#status').inner_text()
+    t.set_viewport_size({'width':320,'height':640})
     titles=set()
     for lang in ['fr','es','it','de','pt-BR','en']:
         click('#languageToggle');click('[data-language="'+lang+'"]')
+        assert 'JSON' in el('#storage').inner_text()
+        el('#help').click()
+        assert el('dialog').evaluate('e=>e.scrollWidth<=e.clientWidth && e.getBoundingClientRect().right<=innerWidth')
+        el('dialog button').click()
+        wait_until(t,"document.querySelector('server-calendar').shadowRoot.activeElement?.id==='help'")
         titles.add(el('article').inner_text())
-        assert el('li').count()==7 and el('article').evaluate('e=>e.scrollWidth<=e.clientWidth')
+        assert el('ul li').count()==7 and el('article').evaluate('e=>e.scrollWidth<=e.clientWidth')
         assert el('#start').input_value()=='2027-01-11'
     assert len(titles)==6
     assert stored==ev('localStorage.getItem(key)')
     assert original==export()
     el('summary').click();t.once('dialog',lambda d:d.accept());el('#remove').click()
-    assert not el('li').count() and original==export()
+    assert not el('ul li').count() and original==export()
     server('9876');assert el('#start').input_value()=='2027-03-27'
     c.close();boot(True,True);t.goto(base);settings()
     ui=t.locator('server-calendar')
-    assert el('li').count()==7 and not errors,errors
+    assert el('ul li').count()==7 and not errors,errors
     print('PASS mobile desktop, local server separation, offline restart, timezone, help, six languages, JSON, remove')
     c.close();srv.shutdown()
