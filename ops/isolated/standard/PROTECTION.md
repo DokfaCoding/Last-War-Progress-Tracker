@@ -1,6 +1,6 @@
 # Avant toute ouverture
 
-La PR de diffusion vise uniquement le pilote propriétaire. Conserver les inscriptions fermées, la liste d’admission existante et Google inchangés. Ne pas appliquer open.sql. Le paquet --standard seul reste une simulation d’ouverture sans CAPTCHA. Seule la combinaison suivante prépare le client de production fermé.
+Référence historique du pilote fermé. Pour la candidate standard protégée, suivre README.md. Turnstile est déjà actif et doit rester actif pour le retour à accounts4. Les étapes ci-dessous concernent la première installation du pilote uniquement.
 
 ```sh
 python -IB ops/isolated/pilot/build.py ../owner --standard --turnstile-owner
