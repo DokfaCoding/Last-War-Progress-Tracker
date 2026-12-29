@@ -9,16 +9,20 @@ from http.server import ThreadingHTTPServer,SimpleHTTPRequestHandler
 from playwright.sync_api import sync_playwright
 standard=os.getenv('STANDARD_TEST')=='1'
 guest,candidate=[Path(v).resolve() for v in sys.argv[1:]]
-owner=standard and json.loads((candidate/'provenance.json').read_text()).get('captcha')=='turnstile'
+meta=json.loads((candidate/'provenance.json').read_text())
+owner=standard and meta.get('accounts')=='owner-pilot'
+protected=standard and meta.get('captcha')=='turnstile'
 public=standard and not owner
-widget=owner or standard and json.loads((candidate/'provenance.json').read_text()).get('captcha')=='test-only'
+widget=protected or standard and json.loads((candidate/'provenance.json').read_text()).get('captcha')=='test-only'
 tokens=set()
+verified_purposes=set()
 def fake_widget(route):
     assert widget
     route.fulfill(content_type='application/javascript',body="""window.turnstile={
       ready:()=>{throw Error("3857")},remove:()=>{},render:(target,o)=>{
         if(o.sitekey!=='1x00000000000000000000AA'||o.language!==document.documentElement.lang)throw Error();
         const mode=window.mockResult||'ok';
+        if(mode==='missing'){setTimeout(()=>o.callback(''),10);return 'fake'}
         if(mode==='sdk')throw Error('synthetic');
         if(mode==='frame'){setTimeout(()=>o['error-callback']('200500'),50);return 'mock'}
         setTimeout(()=>{
@@ -26,11 +30,11 @@ def fake_widget(route):
           else if(mode!=='wait')o[mode+'-callback']();
         },120);
         return 'fake';
-      }}""".replace('1x00000000000000000000AA','0x4AAAAAAHFnRtB1lXZWWl5t' if owner else '1x00000000000000000000AA'))
+      }}""".replace('1x00000000000000000000AA','0x4AAAAAAHFnRtB1lXZWWl5t' if protected else '1x00000000000000000000AA'))
 base='https://dokfa-tracker.github.io/'
 panel=base+'profiles/index.html'
 api='https://rkxitpawkrvswktkcmgo.supabase.co/'
-assert hashlib.sha256((guest/'runtime.sha256').read_bytes()).hexdigest()in (['9d2c2ce45a08c37a38eed854502abeff9e7854b2334edf77ca86727607c52070','cecfee957a8439faca88ecfc17195d5e1d9871e4b34ff244f7b0b41c1378cb8e'] if standard else ['f4b59dafd40bc5771236a5ea21010bb16620973269f58d6b113c3c1de2b8ed49'])
+assert hashlib.sha256((guest/'runtime.sha256').read_bytes()).hexdigest()in (['d3dedf91adaa2e38cc4a24066214114a1f1964d6dc058083b3e4410189202ff9','10448cddff75bdf4b3256f4fcb99063cc61ca89cd9718c1bd643d740bae4ae1a','f43af1989774634c8f96fa442092556df0fe1e3ef27308076b09dd345313f269','081e27e41f952174a2148f4b4be23819fdcd11b50a90c7012fec5809db89c4be','fe3808cf74c3b785248ef01668e9b3b925b9ff1306c477f3bbdf925eb00bad29','9d2c2ce45a08c37a38eed854502abeff9e7854b2334edf77ca86727607c52070','cecfee957a8439faca88ecfc17195d5e1d9871e4b34ff244f7b0b41c1378cb8e'] if standard else ['f4b59dafd40bc5771236a5ea21010bb16620973269f58d6b113c3c1de2b8ed49'])
 for folder in [guest,candidate]:
     subprocess.run(['sha256sum','--quiet','-c','../runtime.sha256'],cwd=folder/'runtime',check=True)
 key="localStorage.getItem('rain.hero.progress.v1')"
@@ -74,10 +78,24 @@ def cache(folder,n):
         assert u.startswith(base) and hashlib.sha256((folder/'runtime'/urlsplit(u).path.lstrip('/')).read_bytes()).hexdigest()==h
     print('PASS cache',n)
 def switch(folder):
+    if public and folder==guest:
+        help_tab=c.new_page()
+        help_tab.goto(panel)
+        help_tab.wait_for_selector('#panelVersion')
+        assert not help_tab.is_visible('#updateHelp')
     link.unlink()
     link.symlink_to(folder/'runtime',target_is_directory=True)
     t.evaluate("async()=>{const r=await navigator.serviceWorker.ready;await r.update()}")
     wait_until(t,"async()=>!!(await navigator.serviceWorker.ready).waiting")
+    if public and folder==guest:
+        help_tab.wait_for_selector('#updateHelp')
+        hints=set()
+        for lang in langs:
+            help_tab.select_option('#locale',lang)
+            hints.add(help_tab.inner_text('#updateHelp'))
+        assert len(hints)==6 and help_tab.evaluate('!!navigator.serviceWorker.controller')
+        assert export()==data
+        print('PASS waiting worker, six hints, live export before manual restart')
     c.close()
 def boot(offline=False):
     global c,t
@@ -115,10 +133,18 @@ def handle(route):
         if answer in tokens:return route.fulfill(status=400,headers=h,body=json.dumps({'error_code':'captcha_failed'}))
         tokens.add(answer)
     elif body:assert 'gotrue_meta_security' not in body
+    if p.endswith('/signup') and calls.count(p)>1:
+        return route.fulfill(status=200,headers=h,body=json.dumps({'identities':[]}))
     if p.endswith('/token') or p.endswith('/verify'):
         if 'pkce' in u.query:
             assert base64.urlsafe_b64encode(hashlib.sha256(body['code_verifier'].encode()).digest()).decode().rstrip('=')==challenge
-        if p.endswith('/verify'):assert body['token']=='01234567' and body['type'] in ('signup' if standard else 'invite','recovery')
+        if p.endswith('/verify'):
+            purpose=body['type']
+            assert purpose in ('signup' if standard else 'invite','recovery')
+            if body['token']=='00000000' or purpose in verified_purposes:
+                return route.fulfill(status=403,headers=h,body=json.dumps({'error_code':'otp_expired'}))
+            assert body['token']=='01234567'
+            verified_purposes.add(purpose)
         result=dict(user=user,access_token='synthetic-session')
     elif p.endswith('/user'):result=user
     elif p.endswith('/signup') or p.endswith('/logout') or p.endswith('/recover'):result={}
@@ -210,6 +236,9 @@ with tempfile.TemporaryDirectory() as tmp,sync_playwright() as pw:
         t.evaluate("window.siteKey='wrong';localStorage.siteKey='wrong';window.trackerTestConfig={siteKey:'wrong'}")
         assert t.evaluate('window.trackerProfiles.signup===false && window.trackerProfiles.ownerPilot')
         t.evaluate("document.getElementById('signup').click()");ready('#login');assert not calls
+    if public:
+        assert 'accounts9' in t.inner_text('#panelVersion')
+        assert t.evaluate('trackerProfiles.google && trackerProfiles.signup && trackerProfiles.standard')
     headings=set()
     for lang in langs:
         t.select_option('#locale',lang);headings.add(t.inner_text('h1'))
@@ -229,7 +258,7 @@ with tempfile.TemporaryDirectory() as tmp,sync_playwright() as pw:
                 signin();ready('#login')
                 assert t.inner_text('#status').startswith('T05') and not calls
     if widget:
-        for result,code in [('sdk','T03'),('frame','T04'),('error','T08'),('timeout','T05'),('wait','T06')]:
+        for result,code in [('missing','T08'),('sdk','T03'),('frame','T04'),('error','T08'),('timeout','T05'),('wait','T06')]:
             t.evaluate('(v)=>window.mockResult=v',result)
             signin()
             if result=='wait':
@@ -256,10 +285,24 @@ with tempfile.TemporaryDirectory() as tmp,sync_playwright() as pw:
         if flow=='signup':
             t.fill('#code','012345678');t.click('#confirm');ready('#confirm')
             assert '/auth/v1/verify' not in calls
-        else:t.fill('#newPassword','synthetic-only')
+        if public:
+            t.fill('#code','00000000')
+            if flow=='recover':t.fill('#newPassword','synthetic-only')
+            t.click('#confirm');ready('#confirm')
+            assert not t.input_value('#code') and not t.is_visible('#tracker')
+        if flow!='signup':t.fill('#newPassword','synthetic-only')
         t.fill('#code','01234567');t.click('#confirm')
         ready('#login')
-    assert calls.count('/auth/v1/verify')==(1 if owner else 2)
+        if public:
+            t.fill('#email',email)
+            t.click('#resume' if flow=='signup' else '#resumeRecovery');ready('#confirm')
+            t.fill('#code','01234567')
+            if flow=='recover':t.fill('#newPassword','synthetic-only')
+            t.click('#confirm');ready('#confirm')
+            assert not t.input_value('#code') and not t.is_visible('#tracker')
+            t.click('#cancel');ready('#login')
+    assert calls.count('/auth/v1/verify')==(6 if public else 1 if owner else 2)
+    if public:assert verified_purposes=={'signup','recovery'} and record is None
     signin();ready('#login')
     assert '/rest/v1/rpc/lwpt_profile_access' in calls and '/rest/v1/lwpt_player_progress' not in calls
     google(True);ready('#login')
@@ -281,6 +324,15 @@ with tempfile.TemporaryDirectory() as tmp,sync_playwright() as pw:
     t.check('#consent');t.click('#copy');ready('#tracker')
     assert record['payload']==data
     t.click('#logout');ready('#login')
+    if public:
+        first=json.dumps(record,sort_keys=True)
+        reads=calls.count('/rest/v1/lwpt_player_progress')
+        t.goto(panel);ready('#login')
+        t.fill('#email',email);t.fill('#password','synthetic-only');t.click('#signup');ready('#confirm')
+        t.click('#cancel');ready('#login')
+        assert calls.count('/auth/v1/signup')==2 and calls.count('/rest/v1/lwpt_player_progress')==reads
+        assert first==json.dumps(record,sort_keys=True)
+        print('PASS masked duplicate signup does not read or change existing save')
     t.check('#trust');signin();ready('#tracker');assert t.is_visible('#untrust')
     assert 'synthetic-session' not in t.evaluate('JSON.stringify([localStorage,sessionStorage])')
     count=len(calls)
