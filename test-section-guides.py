@@ -1,90 +1,114 @@
-from browser_wait import wait_until
+"""CHROMIUM_PATH=/path/to/chromium python test-setup.py /path/to/generated-bundle"""
+import sys,os,json,base64,ssl,hashlib,time,threading,tempfile,subprocess,functools
+from pathlib import Path
+from urllib.parse import urlsplit,parse_qs
+from http.server import ThreadingHTTPServer,SimpleHTTPRequestHandler
 from playwright.sync_api import sync_playwright
-from http.server import SimpleHTTPRequestHandler,ThreadingHTTPServer
-import threading,json
-class Handler(SimpleHTTPRequestHandler):
- def log_message(self,*a):pass
-# Run from the repository root with Python Playwright and Chromium installed.
-import os
-server=ThreadingHTTPServer(('127.0.0.1',0),Handler)
-threading.Thread(target=server.serve_forever,daemon=True).start()
-url=f'http://127.0.0.1:{server.server_port}/index.html'
-p=sync_playwright().start()
-b=p.chromium.launch(executable_path=os.getenv('CHROMIUM_PATH'),args=['--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1'])
-codes=['fr','en','es','pt-BR','it','de']
-titles=['Guide','Quick guide','Guía rápida','Guia rápido','Guida rapida','Kurzanleitung']
+base='https://dokfa-tracker.github.io/'
+
+candidate=Path(sys.argv[1]).resolve()
 errors=[]
-for code,title in zip(codes,titles):
-    ctx=b.new_context(viewport={'width':320 if code=='de' else 375,'height':720},
-                      is_mobile=True,has_touch=True,locale=code)
-    t=ctx.new_page()
-    t.set_default_timeout(5000)
-    t.on("pageerror",lambda error:errors.append(str(error)))
-    t.goto(url)
-    wait_until(t,'!!navigator.serviceWorker.controller',timeout=15000)
-    ctx.set_offline(True)
-    t.reload()
-    panel=t.locator('#sectionGuide')
-    summary=panel.locator('summary')
-    def opened():
-        return panel.is_visible() and panel.evaluate('e=>e.open')
-    def nav(tab):
-        link=t.locator('#nav [data-tab="'+tab+'"]')
-        if not link.is_visible():
-            t.tap('#navMore')
-        link.tap()
-        assert t.evaluate('tab')==tab
-    def state():
-        return t.evaluate('[localStorage.getItem("rain.hero.progress.v1"),JSON.stringify(state)]')
-    assert t.evaluate("language")==code
-    assert not panel.is_visible()
-    t.tap('#setupGuest')
-    assert not panel.is_visible()
-    t.tap('#setupSkip')
-    if t.query_selector('#setupHome'):t.tap('#setupHome')
-    original=state()
-    assert original[0]
-    tabs=t.evaluate('Object.keys(navLabels)')
-    assert len(tabs)==12
-    for tab in tabs:
-        if tab!='dashboard':nav(tab)
-        if tab=='sources':
-            assert not panel.is_visible()
-            continue
-        assert opened(),(code,tab,t.inner_text('body')[:150])
-        assert summary.inner_text().startswith(title+' · ')
-        assert t.evaluate('tr(navLabels[tab])') in summary.inner_text()
-        assert len(panel.locator('li').all_inner_texts())==2
-        assert all(s.strip() for s in panel.locator('li').all_inner_texts())
-        assert panel.evaluate('e=>e.scrollWidth<=e.clientWidth+1 && e.getBoundingClientRect().right<=innerWidth+1'), (code,tab)
-        assert not t.query_selector('dialog[open]')
-        assert t.evaluate('localStorage.getItem("lwpt.guide.v1."+tab)')=='1'
-        if tab=='heroes':
-            t.fill('#search','Kim')
-        panel.locator('button').tap()
-        assert not opened()
-        summary.tap()
-        assert opened()
-        if tab=='heroes':
-            assert t.input_value('#search')=='Kim'
-            t.fill('#search','')
-        assert state()==original,(code,tab)
-    for tab in tabs[:-1]:
-        nav(tab)
-        assert panel.is_visible() and not opened(),(code,tab)
-    nav('dashboard')
-    t.reload()
-    assert not opened()
-    assert state()[0]==original[0]
-    summary.press('Enter')
-    assert opened()
-    t.tap('#languageToggle')
-    t.tap('[data-language="'+('de' if code=='fr' else 'fr')+'"]')
-    assert opened() and not summary.inner_text().startswith(title+' · ')
-    assert state()[0]==original[0]
-    ctx.close()
-    print(code,'PASS first visit, manual toggle, return, refresh, keyboard, language, mobile, save')
-assert not errors,errors
-b.close()
-p.stop()
-server.shutdown()
+class Server(ThreadingHTTPServer):
+    request_queue_size=64
+class Handler(SimpleHTTPRequestHandler):
+    def log_message(self,*args):pass
+    def end_headers(self):
+        self.send_header('Cache-Control','no-store')
+        super().end_headers()
+def wait_until(t,js,timeout=18000):
+    end=time.monotonic()+timeout/1000
+    while not t.evaluate(js):
+        assert time.monotonic()<end,js
+        t.wait_for_timeout(80)
+def click(s):t.locator(s).first.evaluate('e=>e.click()')
+def download(s):
+    with t.expect_download() as d:click(s)
+    return json.loads(d.value.path().read_text())
+def export():
+    click('#nav [data-tab=rules]')
+    return download('#export')
+def cache(folder,n):
+    wait_until(t,'!!navigator.serviceWorker.controller')
+    hashes=t.evaluate("""async()=>{const keys=await caches.keys();if(keys.length!==1)throw Error('stale');const c=await caches.open(keys[0]);return Promise.all((await c.keys()).map(async k=>[k.url,Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",await (await c.match(k)).arrayBuffer()))).map(n=>n.toString(16).padStart(2,"0")).join("")]))}""")
+    assert len(hashes)==n and sum('/ocr/' in u for u,h in hashes)==6
+    for u,h in hashes:
+        assert u.startswith(base) and hashlib.sha256((folder/'runtime'/urlsplit(u).path.lstrip('/')).read_bytes()).hexdigest()==h
+    print('PASS cache',n)
+def boot(offline=False,desktop=False):
+    global c,t
+    c=pw.chromium.launch_persistent_context(str(d/'user'),executable_path=os.environ['CHROMIUM_PATH'],
+        offline=offline,proxy={'server':'http://127.0.0.1:1','bypass':'dokfa-tracker.github.io'},
+        args=['--disable-background-networking','--disable-quic','--host-resolver-rules=MAP dokfa-tracker.github.io 127.0.0.1:'+str(srv.server_port)+', MAP * ~NOTFOUND','--ignore-certificate-errors-spki-list='+pin],
+        locale='fr-FR',is_mobile=not desktop,has_touch=not desktop,viewport=dict(width=1280 if desktop else 375,height=760))
+    c.set_default_timeout(16000)
+
+    c.route("**/*",lambda r:r.continue_() if r.request.url.startswith(base) and r.request.method=="GET" else r.abort())
+    t=c.new_page()
+    t.on('pageerror',lambda e:errors.append(str(e)[:80]))
+    t.on('console',lambda m:errors.append(m.text[:70]) if 'Content Security Policy' in m.text and 'image' not in m.text else None)
+with tempfile.TemporaryDirectory() as tmp,sync_playwright() as pw:
+    d=Path(tmp)
+    link=d/'site';link.symlink_to(candidate/'runtime',target_is_directory=True)
+    priv=d/'priv';cert=d/'cert'
+    subprocess.run(['openssl','req','-x509','-newkey','ec','-pkeyopt','ec_paramgen_curve:prime256v1','-nodes','-days','1','-subj','/CN=localhost','-addext','subjectAltName=DNS:dokfa-tracker.github.io','-keyout',priv,'-out',cert],check=True)
+    pin=base64.b64encode(hashlib.sha256(subprocess.check_output(['openssl','pkey','-in',priv,'-pubout','-outform','DER'])).digest()).decode()
+    tls=ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER);tls.load_cert_chain(cert,priv)
+    srv=Server(('127.0.0.1',0),functools.partial(Handler,directory=str(link)))
+    srv.socket=tls.wrap_socket(srv.socket,server_side=True)
+    threading.Thread(target=srv.serve_forever,daemon=True).start()
+
+    boot();t.goto(base);cache(candidate,32)
+    ev=lambda code:t.evaluate(code)
+    t.set_default_timeout(4000)
+    def guide(k,photos=0):
+        b=t.locator('#view button[data-help="'+k+'"]')
+        assert b.count()==1 and b.is_visible(),(k,errors,ev("Array.from(document.querySelectorAll('.lwHelp'),x=>x.dataset.help)"))
+        before=ev('JSON.stringify(localStorage)')
+        b.focus();t.keyboard.press('Enter')
+        assert t.is_visible('#taskHelp') and ev("document.activeElement.matches('#taskHelp .exit')")
+        assert ev("document.querySelector('#taskHelp ol').scrollWidth<=document.querySelector('#taskHelp ol').clientWidth")
+        assert 3<=t.locator('#taskHelp li').count()<=4
+        if photos:
+            assert t.locator('#taskHelp .photo').count()==photos
+            for photo in t.locator('#taskHelp .photo').all():
+                photo.click()
+                wait_until(t,"document.querySelector('#importExampleDialog').open && document.querySelector('#importExampleImage').naturalWidth>0")
+                t.keyboard.press('Escape')
+                wait_until(t,"!document.querySelector('#importExampleDialog').open")
+                assert photo.evaluate('e=>document.activeElement===e')
+        if os.getenv('PREVIEW') and k in ('report','inventory') and ev("language==='fr'"):
+            t.screenshot(path=os.path.join(os.environ['PREVIEW'],k+'.png'))
+        sentence=t.inner_text('#taskHelp .caption')
+        if photos:t.locator('#taskHelp .exit').click()
+        else:t.keyboard.press('Escape')
+        wait_until(t,"!document.querySelector('#taskHelp').open")
+        assert b.evaluate('e=>document.activeElement===e') and before==ev('JSON.stringify(localStorage)'),k
+        return sentence
+    click('#setupGuest');click('#setupNext');click('#setupNext')
+    guide('report',3);guide('wall',1)
+    click('#setupBack');click('#setupBack')
+    if not t.query_selector('#setupSkip'):click('#setupBack')
+    click('#setupSkip')
+    c.close();boot(True);t.goto(base)
+    assert not ev('navigator.onLine')
+    seen={}
+    for lang in ['fr','es','it','pt-BR','de','en']:
+        click('#languageToggle');click('[data-language="'+lang+'"]')
+        for k in 'dashboard squads history heroes gear drone gorilla armament vs rules resources inventory'.split():
+            click('#nav [data-tab='+k+']' if k!='inventory' else '[data-resource-section=inventory]')
+            seen.setdefault(k,set()).add(guide(k))
+        print('offline',lang)
+    assert all(len(s)==6 for s in seen.values()),seen.keys()
+    assert not errors,errors
+    # Same native dialog nesting as the spending confirmation, with no transaction.
+    ev('''()=>{const d=document.createElement("dialog");d.className="spend-dialog";d.innerHTML="<fieldset><legend></legend></fieldset>";document.body.append(d);d.showModal()}''')
+    t.locator('.spend-dialog .lwHelp').click()
+    assert t.is_visible('#taskHelp')
+    t.keyboard.press('Escape');wait_until(t,"!document.querySelector('#taskHelp').open")
+    assert t.is_visible('.spend-dialog')
+    c.close();boot(True,True);t.goto(base)
+    click('#nav [data-tab=squads]');guide('squads',2)
+    click('#nav [data-tab=vs]');guide('vs')
+    assert not errors,errors
+    print('PASS desktop, nested dialogs, zoom, focus and storage')
+    c.close();srv.shutdown()

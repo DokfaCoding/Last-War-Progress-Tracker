@@ -72,7 +72,7 @@ with sync_playwright() as p:
     assert page.evaluate('language') == 'en'
     updated = page.evaluate('({...localStorage})')
     assert updated == stored
-    assert updated['lwpt.guide.v1.dashboard'] == '1'
+    assert not page.is_visible('#taskHelp')
     print("After update",page.evaluate('[Object.keys(translations),document.querySelector("header small").textContent]'), page.evaluate("caches.keys()"))
     assert page.evaluate('Object.keys(translations)') == ['fr','en','es','pt-BR','it','de']
     assert page.evaluate('caches.keys().then(keys=>keys[0].endsWith("1.16.5"))')
@@ -93,7 +93,9 @@ with sync_playwright() as p:
             short, title = terms[lang]
             assert page.evaluate('tr("Zone interdite")') == short
             assert short in page.locator('#view').text_content()
-            assert title in page.locator('#sectionGuide').text_content()
+            page.locator('button[data-help=armament]').click()
+            assert short in page.locator('#taskHelp').text_content()
+            page.keyboard.press('Escape')
         page.locator('[data-open-contact]').first.evaluate('e=>e.click()')
         assert page.is_visible('#contactDialog')
         assert page.inner_text('#contactInvitation') == page.evaluate('tr(contactInvitation)')
