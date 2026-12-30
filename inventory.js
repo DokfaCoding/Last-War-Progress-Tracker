@@ -413,15 +413,12 @@ function vsCalculator(counts,settings,day,season,hq,already=0){
 const heroXP=[0,...Array.from({length:21},(_,i)=>(i+1)*100),2300,2700,3200,3900,4600,5500,6600,8000,9500,12000,14000,17000,20000,24000,29000,35000,41000,49000,59000,71000,85000,110000,130000,150000,180000,220000,260000,310000,370000,440000,530000,630000,760000,910000,1100000,1400000,1600000,1900000,2100000,2300000,2500000,2800000,3100000,3400000,3700000,4100000,4500000,4900000,5400000,5900000,6500000,7200000,7900000,8700000,9500000,11000000,12000000,13000000,13000000,14000000,14000000,15000000,16000000,17000000,17000000,18000000,19000000,20000000,21000000,22000000,23000000,24000000,26000000,27000000,28000000,30000000,31000000,33000000,...Array.from({length:32},(_,i)=>35000000+i*2000000),...Array.from({length:18},(_,i)=>100000000+i*5000000),...Array.from({length:15},(_,i)=>200000000+i*15000000),...Array.from({length:10},(_,i)=>435000000+i*25000000)];
 function heroXpCost(from,to){return Number.isInteger(from)&&Number.isInteger(to)&&from>=1&&to>=from&&to<=175?heroXP.slice(from,to).reduce((a,b)=>a+b,0):null}
 // A goal can exceed the current HQ cap, but only accessible levels are scheduled.
-function heroXpGoal(level,goal,hq,progress=null){
+function heroXpGoal(level,goal,hq){
  const valid=n=>Number.isInteger(n)&&n>=1&&n<=175;
  if(!valid(level)||!valid(goal)||!Number.isInteger(hq)||hq<1||hq>35||level>hq*5)return null;
  const target=Math.min(goal,hq*5);
  if(target<=level)return {target:level,cost:0,total:goal>level?heroXpCost(level,goal):0,locked:goal>level};
- const next=heroXpCost(level,level+1);
- if(progress!==null&&(!Number.isSafeInteger(progress)||progress<0||progress>=next))return null;
- const invested=progress??0;
- return {target,cost:heroXpCost(level,target)-invested,total:heroXpCost(level,goal)-invested,locked:goal>target,upperBound:progress===null};
+ return {target,cost:heroXpCost(level,target),total:heroXpCost(level,goal),locked:goal>target};
 }
 // Tactical drone full-level reference costs, indexed by CURRENT level.
 // Source: https://lw-spy.com/game-data/drone/levels/ (2026-12-15).
@@ -869,9 +866,9 @@ function heroXpNext(teams,heroes,hq){
    if(h.goal===null)continue;const goal=h.goal??hq*5;
    if(!Number.isInteger(h.level)||h.levelEstimated||h.level>hq*5){candidates.push({id,team:t+1,status:"unknown",reason:"level"});continue}
    if(h.level>=Math.min(goal,hq*5)){if(goal>hq*5)waiting=true;continue}
-   const target=Math.min(Math.min(goal,hq*5),Math.floor(h.level/5)*5+5),cost=heroXpGoal(h.level,target,hq,h.progress??null);
-   if(!cost){candidates.push({id,team:t+1,status:"unknown",reason:"progress"});continue}
-   candidates.push({id,team:t+1,status:"next",from:h.level,target,cost:{xp:cost.cost},upperBound:cost.upperBound,priority:h.priority??5,wave:Math.floor(h.level/5)});
+   const target=Math.min(Math.min(goal,hq*5),Math.floor(h.level/5)*5+5),cost=heroXpGoal(h.level,target,hq);
+   if(!cost){candidates.push({id,team:t+1,status:"unknown",reason:"level"});continue}
+   candidates.push({id,team:t+1,status:"next",from:h.level,target,cost:{xp:cost.cost},priority:h.priority??5,wave:Math.floor(h.level/5)});
   }
   if(candidates.length){const unknown=candidates.find(a=>a.status==="unknown");if(unknown)return unknown;return candidates.sort((a,b)=>a.from-b.from||Number(!mainDps.has(a.id.toLowerCase()))-Number(!mainDps.has(b.id.toLowerCase())))[0]}
  }
