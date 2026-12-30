@@ -4,7 +4,7 @@ const source=require('node:fs').readFileSync('inventory.js','utf8');
 require('./inventory.js');
 const w=691,h=1536;
 const api=globalThis.LWInventory;
-function grid(offset){
+function grid(offset,selected){
  const p=new Uint8ClampedArray(w*h*4);
  function tile(name,col,row,other=false){
   const s=source.match(new RegExp('"'+name+'":\\s*"([0-9a-f]{192})"'))[1];
@@ -18,12 +18,19 @@ function grid(offset){
    }
   }
  }
+ tile('droneParts',0,299);tile('droneData',1,299);
+ if(selected)for(let x=34;x<176;x++)for(const y of [295+offset,436+offset])p.set([255,235,44,255],(y*w+x)*4);
+ tile('droneData',3,299,true);
  tile('chip',1,165);tile('armMaterial',0,1045);
  tile('chip',3,501,true); // incompatible palette
  tile('armMaterial',1,501);tile('chip',0,669);tile('armCore',2,837);
  return api.locate(p,w,h).map(x=>x.k).sort();
 }
-for(const delta of [-18,0,13,26])assert.deepEqual(grid(delta),['armCore','armMaterial','chip']);
+for(const delta of [-18,0,13,26])for(const selected of [true,false])assert.deepEqual(grid(delta,selected),['armCore','armMaterial','chip','droneData','droneParts']);
 for(const s of ['12,345','12.345','12 345','12\u202f345','12345'])assert.equal(api.parse(s).min,12345);
 for(const s of ['1,23','123.','1.23.456','x'])assert.equal(api.parse(s),null);
 console.log('PASS partial grid, four offsets, palette rejection, separators');
+for(const raw of ['2.5K','2,5K','6.3M','6,3M']){
+ const n=api.parse(raw),v=raw.endsWith('K')?2500:6300000;
+ assert(n.approx&&n.min<v&&n.max>v);
+}

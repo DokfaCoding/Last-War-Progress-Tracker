@@ -44,6 +44,15 @@ with sync_playwright() as pw:
     t.fill('#xpCalc'+field,v);t.press('#xpCalc'+field,'Tab')
    click('#xpToVS')
    assert ev('vsCalcCounts().xp')==5000
+   for goal in [13,11]:
+    click('#nav [data-tab=heroes]')
+    click('[data-hero-section=xp]')
+    ev('document.querySelector("#xpCalcDetails").open=true')
+    t.fill('#xpCalcTo',str(goal));t.press('#xpCalcTo','Tab')
+    assert t.inner_text('#xpToVS').startswith(dict(zip(['fr','en','es','it','de','pt-BR'],['Remplacer','Replace','Reemplazar','Sostituisci','XP im','Substituir']))[lang])
+    click('#xpToVS')
+    assert ev('vsCalcCounts().xp')==ev('n=>LWInventory.heroXpCost(11,n)',goal)
+   assert ev('vsCalcCounts().xp')==0
    assert ev(check)==values
    click('#nav [data-tab=dashboard]')
    ev('spendDialog(dashXP())')
