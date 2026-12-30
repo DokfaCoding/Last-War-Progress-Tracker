@@ -30,7 +30,7 @@ def fake_widget(route):
 base='https://dokfa-tracker.github.io/'
 panel=base+'profiles/index.html'
 api='https://rkxitpawkrvswktkcmgo.supabase.co/'
-assert hashlib.sha256((guest/'runtime.sha256').read_bytes()).hexdigest()in (['9d2c2ce45a08c37a38eed854502abeff9e7854b2334edf77ca86727607c52070','cecfee957a8439faca88ecfc17195d5e1d9871e4b34ff244f7b0b41c1378cb8e'] if standard else ['f4b59dafd40bc5771236a5ea21010bb16620973269f58d6b113c3c1de2b8ed49'])
+assert hashlib.sha256((guest/'runtime.sha256').read_bytes()).hexdigest()in (['efb77d5aa90536e097d50abb2add6619524d54b56c1350be7f804852e83cf925','9d2c2ce45a08c37a38eed854502abeff9e7854b2334edf77ca86727607c52070','cecfee957a8439faca88ecfc17195d5e1d9871e4b34ff244f7b0b41c1378cb8e'] if standard else ['f4b59dafd40bc5771236a5ea21010bb16620973269f58d6b113c3c1de2b8ed49'])
 for folder in [guest,candidate]:
     subprocess.run(['sha256sum','--quiet','-c','../runtime.sha256'],cwd=folder/'runtime',check=True)
 key="localStorage.getItem('rain.hero.progress.v1')"

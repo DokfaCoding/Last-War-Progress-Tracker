@@ -32,7 +32,7 @@ with sync_playwright() as pw:
  def use(k='all'):click('[data-vs-max="'+k+'"]')
  for lang in ['fr','en','es','pt-BR','it','de']:
   ev('l=>{setLanguage(l);render()}',lang)
-  assert t.locator('#vsCalcGoal').input_value()=='123456'
+  assert ev("readQuantity(document.getElementById('vsCalcGoal'))")=='123456'
   click('#vsWithoutGoal')
   day(1)
   assert not t.query_selector('#vsCalcGoal')
@@ -59,7 +59,7 @@ with sync_playwright() as pw:
   assert ev('vsCalcCounts().SSR===0&&vsCalcCounts().UR===15')
   day(6);day(0);day(1)
   click('#vsWithoutGoal')
-  assert t.locator('#vsCalcGoal').input_value()=='123456'
+  assert ev("readQuantity(document.getElementById('vsCalcGoal'))")=='123456'
   assert ev('vsCalcCounts().radar===3&&vsCalcAlreadyByDay[1]===321')
   print(lang,'OK',first['combined'])
  stale=ev("state.resources.staleStocks")
