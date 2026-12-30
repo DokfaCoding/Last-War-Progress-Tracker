@@ -110,6 +110,9 @@ with tempfile.TemporaryDirectory() as tmp,sync_playwright() as pw:
         if k in ['report','wall','inventory']:assert pos=='0% 100%'
         if k=='dashboard':assert pos=='0% 0%'
         if k=='report':snap('owl-rapport')
+        assert t.locator('#taskHelp li:not(:has(img))').count()==0
+        assert ev("Array.from(document.querySelectorAll('#taskHelp img')).length>=3")
+        t.evaluate("async()=>{for(const im of document.querySelectorAll('#taskHelp img'))await im.decode()}")
         if photos:
             assert t.locator('#taskHelp .photo').count()==photos
             for photo in t.locator('#taskHelp .photo').all():
@@ -118,7 +121,7 @@ with tempfile.TemporaryDirectory() as tmp,sync_playwright() as pw:
                 t.keyboard.press('Escape')
                 wait_until(t,"!document.querySelector('#importExampleDialog').open")
                 assert photo.evaluate('e=>document.activeElement===e')
-        if os.getenv('PREVIEW') and k in ('report','inventory') and ev("language==='fr'"):
+        if os.getenv('PREVIEW') and k in ('report','inventory','armament','drone','vs') and ev("language==='fr'"):
             t.screenshot(path=os.path.join(os.environ['PREVIEW'],k+'.png'))
         sentence=t.inner_text('#taskHelp .caption')
         if photos:t.locator('#taskHelp .exit').click()
@@ -127,7 +130,7 @@ with tempfile.TemporaryDirectory() as tmp,sync_playwright() as pw:
         assert b.evaluate('e=>document.activeElement===e') and before==ev('JSON.stringify(localStorage)'),k
         return sentence
     click('#setupGuest');click('#setupNext');click('#setupNext')
-    guide('report',3);guide('wall',1)
+    guide('report',5);guide('wall',3)
     click('#setupBack');click('#setupBack')
     if not t.query_selector('#setupSkip'):click('#setupBack')
     click('#setupSkip')
@@ -146,6 +149,14 @@ with tempfile.TemporaryDirectory() as tmp,sync_playwright() as pw:
         t.locator('server-calendar #help').click()
         assert picture('server-calendar dialog .owl')=='100% 0%'
         if lang=='fr':snap('owl-calendar')
+        for shot in t.locator('server-calendar dialog .sample').all():
+            shot.locator('img').evaluate('im=>im.decode()')
+            shot.focus();t.keyboard.press('Enter')
+            t.locator('#importExampleImage').evaluate('im=>im.decode()')
+            assert t.is_visible('#importExampleDialog')
+            t.keyboard.press('Escape')
+            wait_until(t,"!document.querySelector('#importExampleDialog').open")
+            assert shot.evaluate("e=>e.matches(':focus')")
         t.keyboard.press('Escape')
         if lang=='fr':
             t.evaluate('scrollTo(0,document.body.scrollHeight)');snap('owl-footer')
@@ -161,7 +172,7 @@ with tempfile.TemporaryDirectory() as tmp,sync_playwright() as pw:
     assert t.is_visible('.spend-dialog')
     c.close();boot(True,True);t.goto(base)
     click('#nav [data-tab=rules]');legal('en',True)
-    click('#nav [data-tab=squads]');guide('squads',2)
+    click('#nav [data-tab=squads]');guide('squads',6)
     click('#nav [data-tab=vs]');guide('vs')
     assert not errors,errors
     print('PASS offline atlas and calendar, no CSP violations', sorted(poses))
