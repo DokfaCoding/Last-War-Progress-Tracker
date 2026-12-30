@@ -171,38 +171,38 @@ const sectionGuide = (() => {
   "heroes": {
     "pics": [
       "heroes",
-      "trio",
+      "ew+skills",
       "heroesOCR"
     ],
     "rows": [
       [
         "Dans le Tracker, sélectionne le héros à modifier.",
-        "Même rapport : armes exclusives, équipements et compétences. Ni placement seul ni rapport entier.",
+        "Dans Gestion, importe les armes exclusives et les compétences du même rapport.",
         "Vérifie aussi le niveau et le grade lus avant de valider."
       ],
       [
         "In the Tracker, select the hero to edit.",
-        "Same report: exclusive weapons, gear and skills. Skip the layout and the full report.",
+        "In Management, import exclusive weapons and skills from the same report.",
         "Also check the detected level and stars before saving."
       ],
       [
         "En el Tracker, elige el héroe que quieres editar.",
-        "Mismo informe: armas exclusivas, equipo y habilidades. Omite la formación y el informe completo.",
+        "En Gestión, importa armas exclusivas y habilidades del mismo informe.",
         "Comprueba también el nivel y las estrellas antes de guardar."
       ],
       [
         "No Tracker, escolha o herói para editar.",
-        "Mesmo relatório: armas exclusivas, equipamentos e habilidades. Dispense a formação e o relatório completo.",
+        "Em Gestão, importe armas exclusivas e habilidades do mesmo relatório.",
         "Confira também o nível e as estrelas antes de salvar."
       ],
       [
         "Nel Tracker seleziona l’eroe da modificare.",
-        "Stesso rapporto: armi esclusive, equipaggiamento e abilità. Evita lo schieramento e il rapporto intero.",
+        "In Gestione importa armi esclusive e abilità dello stesso rapporto.",
         "Verifica anche livello e stelle prima di salvare."
       ],
       [
         "Wähle im Tracker den Helden zum Bearbeiten.",
-        "Gleicher Bericht: Exklusivwaffen, Ausrüstung und Fähigkeiten. Keine Aufstellung und kein Gesamtbericht.",
+        "Importiere unter Verwaltung Exklusivwaffen und Fähigkeiten aus demselben Bericht.",
         "Prüfe vor dem Speichern auch Stufe und Sterne."
       ]
     ]

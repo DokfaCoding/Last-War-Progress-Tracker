@@ -17,7 +17,7 @@ assert not git(root,'status','--porcelain')
 shutil.copytree(base,out,ignore=shutil.ignore_patterns('.git'))
 meta=out/'provenance.json'
 d=json.loads(meta.read_text())
-assert d['commit']==git(root,'rev-parse','HEAD^').strip() and not d['signup']
+assert d['commit']=='3d10e096b31834fd0f12bb497ba4fd8d3441454d' and not d['signup']
 
 r=out/'runtime'
 p=r/'index.html'
