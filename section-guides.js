@@ -93,37 +93,37 @@ const sectionGuide = (() => {
     "rows": [
       [
         "Même rapport : armes exclusives, équipements et compétences. Ni placement seul ni rapport entier.",
-        "Choisis ton côté et vérifie les héros avant de valider.",
+        "Choisis ta position (gauche ou droite) et vérifie les héros avant de valider.",
         "Complète les niveaux et puissances avec la formation défensive du mur.",
         "Dans Composition, vérifie les deux places avant et les trois arrière."
       ],
       [
         "Same report: exclusive weapons, gear and skills. Skip the layout and the full report.",
-        "Select your side and check the heroes before confirming.",
+        "Select your position (left or right) and check the heroes before confirming.",
         "Add levels and power from the wall’s defense formation.",
         "In Composition, check the two front and three back slots."
       ],
       [
         "Mismo informe: armas exclusivas, equipo y habilidades. Omite la formación y el informe completo.",
-        "Elige tu lado y revisa los héroes antes de confirmar.",
+        "Elige tu posición (izquierda o derecha) y revisa los héroes antes de confirmar.",
         "Completa niveles y poder con la formación defensiva de la muralla.",
         "En Composición, revisa dos posiciones delante y tres detrás."
       ],
       [
         "Mesmo relatório: armas exclusivas, equipamentos e habilidades. Dispense a formação e o relatório completo.",
-        "Escolha seu lado e confira os heróis antes de confirmar.",
+        "Escolha sua posição (esquerda ou direita) e confira os heróis antes de confirmar.",
         "Complete níveis e poder com a formação defensiva da muralha.",
         "Em Composição, confira duas posições na frente e três atrás."
       ],
       [
         "Stesso rapporto: armi esclusive, equipaggiamento e abilità. Evita lo schieramento e il rapporto intero.",
-        "Scegli il tuo lato e verifica gli eroi prima di confermare.",
+        "Scegli la tua posizione (sinistra o destra) e verifica gli eroi prima di confermare.",
         "Completa livelli e potenza con la formazione difensiva delle mura.",
         "In Composizione, controlla due posti davanti e tre dietro."
       ],
       [
         "Gleicher Bericht: Exklusivwaffen, Ausrüstung und Fähigkeiten. Keine Aufstellung und kein Gesamtbericht.",
-        "Wähle deine Seite und prüfe die Helden vor dem Bestätigen.",
+        "Wähle deine Position (links oder rechts) und prüfe die Helden vor dem Bestätigen.",
         "Ergänze Stufen und Stärke mit der Verteidigungsformation der Mauer.",
         "Prüfe in der Aufstellung zwei Plätze vorne und drei hinten."
       ]
@@ -216,32 +216,32 @@ const sectionGuide = (() => {
     "rows": [
       [
         "Dans le rapport de bataille, capture la vue Équipements.",
-        "Vérifie ton côté et le héros associé à chaque pièce.",
+        "Vérifie ta position (gauche ou droite) et le héros associé à chaque pièce.",
         "Corrige niveaux et promotions avant de choisir tes cibles."
       ],
       [
         "Capture the equipment view in the battle report.",
-        "Check your side and the hero wearing each item.",
+        "Check your position (left or right) and the hero wearing each item.",
         "Correct levels and promotions before setting targets."
       ],
       [
         "Captura la vista de equipo del informe de batalla.",
-        "Revisa tu lado y el héroe de cada pieza.",
+        "Revisa tu posición (izquierda o derecha) y el héroe de cada pieza.",
         "Corrige niveles y ascensos antes de fijar objetivos."
       ],
       [
         "Capture a tela de equipamentos do relatório de batalha.",
-        "Confira seu lado e o herói de cada peça.",
+        "Confira sua posição (esquerda ou direita) e o herói de cada peça.",
         "Corrija níveis e promoções antes de definir metas."
       ],
       [
         "Cattura la schermata equipaggiamento del rapporto di battaglia.",
-        "Controlla il tuo lato e l’eroe di ogni pezzo.",
+        "Controlla la tua posizione (sinistra o destra) e l’eroe di ogni pezzo.",
         "Correggi livelli e promozioni prima di scegliere gli obiettivi."
       ],
       [
         "Erfasse die Ausrüstungsansicht im Kampfbericht.",
-        "Prüfe deine Seite und den Helden zu jedem Teil.",
+        "Prüfe deine Position (links oder rechts) und den Helden zu jedem Teil.",
         "Korrigiere Stufen und Aufwertungen vor der Zielwahl."
       ]
     ]
@@ -499,37 +499,37 @@ const sectionGuide = (() => {
         "Capture les armes exclusives, sans le placement ni le rapport entier.",
         "Capture ensuite ses équipements dans ce même rapport.",
         "Ajoute la vue des compétences pour compléter le trio.",
-        "Choisis ton côté et vérifie aussi niveaux et grades lus sur ces trois vues."
+        "Choisis ta position (gauche ou droite) et vérifie aussi niveaux et grades lus sur ces trois vues."
       ],
       [
         "Capture exclusive weapons, not the layout or the entire report.",
         "Capture its equipment in the same report.",
         "Add the skills view to complete the set.",
-        "Choose your side and check levels and stars from these three views."
+        "Choose your position (left or right) and check levels and stars from these three views."
       ],
       [
         "Captura las armas exclusivas, sin la formación ni el informe completo.",
         "Captura su equipo en el mismo informe.",
         "Añade la vista de habilidades para completar el trío.",
-        "Elige tu lado y revisa niveles y estrellas de las tres vistas."
+        "Elige tu posición (izquierda o derecha) y revisa niveles y estrellas de las tres vistas."
       ],
       [
         "Capture as armas exclusivas, sem a formação nem o relatório inteiro.",
         "Capture os equipamentos no mesmo relatório.",
         "Adicione a tela de habilidades para completar o trio.",
-        "Escolha seu lado e confira níveis e estrelas das três telas."
+        "Escolha sua posição (esquerda ou direita) e confira níveis e estrelas das três telas."
       ],
       [
         "Cattura le armi esclusive, senza schieramento né rapporto intero.",
         "Cattura l’equipaggiamento nello stesso rapporto.",
         "Aggiungi la schermata abilità per completare il trio.",
-        "Scegli il tuo lato e verifica livelli e stelle delle tre viste."
+        "Scegli la tua posizione (sinistra o destra) e verifica livelli e stelle delle tre viste."
       ],
       [
         "Erfasse die Exklusivwaffen, ohne Aufstellung oder Gesamtbericht.",
         "Erfasse seine Ausrüstung im selben Bericht.",
         "Ergänze die Ansicht der Fähigkeiten als drittes Bild.",
-        "Wähle deine Seite und prüfe Stufen und Sterne aus den drei Ansichten."
+        "Wähle deine Position (links oder rechts) und prüfe Stufen und Sterne aus den drei Ansichten."
       ]
     ]
   },
