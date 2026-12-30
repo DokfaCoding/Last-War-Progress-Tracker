@@ -8,7 +8,7 @@ def check(directory):
         shutil.copytree(directory,root,ignore=shutil.ignore_patterns('.git'))
         meta=root/'provenance.json'
         info=json.loads(meta.read_text())
-        assert info['sitekey']==SITE and info['signup'] is False
+        assert info['sitekey']==SITE and info['captcha']=='turnstile' and info['accounts'] in ('standard','owner-pilot') and info['signup']==(info['accounts']=='standard')
         wf=(root/'.github/workflows/pages.yml').read_text()
         assert wf.count('vars.APPROVED_RELEASE_SHA == github.sha')==2
         script=wf.split('      - name: Verify reviewed inventory\n        run: |\n',1)[1].split('      - uses:',1)[0]
@@ -17,7 +17,7 @@ def check(directory):
             result=subprocess.run(['bash','-c',script],cwd=root,capture_output=True)
             assert (result.returncode==0)==ok
         verify(True)
-        for k,v in [('commit','0'*40),('origin','https://invalid.example'),('signup',True),('sitekey','bad'),('captcha','off')]:
+        for k,v in [('commit','0'*40),('origin','https://invalid.example'),('signup',not info['signup']),('sitekey','bad'),('captcha','off')]:
             meta.write_text(json.dumps({**info,k:v}))
             verify(False)
         meta.write_text(json.dumps(info))
